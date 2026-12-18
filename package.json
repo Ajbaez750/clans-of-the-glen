@@ -1,0 +1,29 @@
+{
+  "name": "clans-of-the-glen",
+  "version": "1.0.0",
+  "description": "A cel-shaded medieval Scotland castle-siege multiplayer game (1v1 to 4v4).",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server/index.js",
+    "dev": "node build.js && node server/index.js",
+    "test": "node test/rules.test.js",
+    "simulate": "node test/simulate.mjs"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/uncial-antiqua": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0",
+    "ws": "^8.23.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ajbaez750/clans-of-the-glen.git"
+  }
+}

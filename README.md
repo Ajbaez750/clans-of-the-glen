@@ -1,0 +1,56 @@
+# Clans of the Glen
+
+A cel-shaded castle siege in the Scottish Highlands: part war simulator, part MOBA. Two clans, one glen, 1v1 to 4v4, in the browser.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ajbaez750/clans-of-the-glen)
+
+![The battlefield](docs/battlefield.jpg)
+![A castle](docs/castle.jpg)
+![The throne hall](docs/throne-hall.jpg)
+
+## Run it
+
+Needs Node 22.
+
+```
+npm install
+npm run build
+npm start        # http://localhost:3000
+```
+
+`npm test` checks the game rules against the real simulation. `npm run simulate -- 4 3` plays three bot-only 4v4 matches at full speed, for balance work.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD, Shift, Space | Move, sprint, jump |
+| Left click / F | Attack or use item / heavy strike |
+| Right click | Shield. Raise it just before a blow lands to parry and stun. With Excalibur, leap |
+| 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis |
+| E | Trade with your merchant |
+| Tab, Enter, Esc | Scoreboard, chat (start with `/` for team only), menu |
+
+## Rules
+
+- **Win** by breaking the front gate, then the throne room gate, then the throne.
+- **Minions** march at the start and every 30 seconds, three warriors to each archer. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
+- **Cannons** shoot minions first, then players past the moat bridge. The second pair, over the throne hall, wakes when the front gate falls. They mend slowly and never come back once destroyed.
+- **Iron and gold** pile up at your forge. Enemies can raid it.
+- **Kelpie Pearls** rise on the west isle at 0:00 and every 5 minutes. They buy team blessings.
+- **Cailleach Runes** rise on the east isle from 10:00, every 5 minutes. They buy rams, catapults, monsters and Excalibur.
+- **Death** costs all gear except the pickaxe, and half your iron and gold. You return to the courtyard with 3 seconds of protection.
+- **Winter** sets in at 12:00. Gates, cannons and thrones grow more brittle, so sieges always end.
+
+## Where things live
+
+| Path | What |
+| --- | --- |
+| `shared/items.js` | Prices, damage, health, event times. Start here to rebalance |
+| `shared/map.js`, `shared/physics.js` | World layout and movement, used by both server and client |
+| `server/game.js` | The whole match simulation |
+| `server/bot.js` | Computer players |
+| `server/index.js` | Web server, lobbies, networking |
+| `client/src/` | Rendering, characters, effects, sound, interface |
+
+All models, textures, stained glass and sounds are generated in code. Fonts: Uncial Antiqua and Alegreya Sans (SIL Open Font License).

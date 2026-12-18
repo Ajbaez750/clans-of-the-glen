@@ -1,0 +1,80 @@
+// Currencies: fe = iron, au = gold (both personal, from the forge);
+// pe = Kelpie Pearls, ru = Cailleach Runes (shared by the team, from the isles).
+export const CUR = {
+  fe: { name: 'Iron', color: '#c3ccd6' }, au: { name: 'Gold', color: '#ffcc4a' },
+  pe: { name: 'Kelpie Pearls', color: '#6fe6ff' }, ru: { name: 'Cailleach Runes', color: '#c79bff' },
+};
+export const WEAPONS = [
+  { id: 'sword0', name: 'Squire Sword', dmg: 22, cd: 0.55, range: 2.9, arc: 0.35 },
+  { id: 'sword1', name: 'Highland Broadsword', dmg: 31, cd: 0.52, range: 3.0, arc: 0.3, cost: { fe: 45 }, desc: 'Quick, honest steel.' },
+  { id: 'axe', name: 'Lochaber Axe', dmg: 44, cd: 0.78, range: 3.6, arc: 0.1, cost: { fe: 95 }, desc: 'Long reach and a wide cleave.' },
+  { id: 'claymore', name: 'Claymore', dmg: 62, cd: 0.85, range: 3.7, arc: 0.1, cost: { fe: 180 }, desc: 'Great two-hand blade. Heavy swings.' },
+  { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. Lost if you fall.' },
+];
+export const SHIELDS = [
+  { id: 'shield0', name: 'Wooden Targe', block: 0.5 },
+  { id: 'shield1', name: 'Studded Targe', block: 0.68, cost: { fe: 55 }, desc: 'Blocks 68% of frontal damage.' },
+  { id: 'shield2', name: "Knight's Heater", block: 0.85, cost: { fe: 140 }, desc: 'Blocks 85% of frontal damage.' },
+];
+export const ARMORS = [
+  { id: 'armor0', name: 'Linen & Plaid', red: 0 },
+  { id: 'armor1', name: 'Leather Jack', red: 0.14, cost: { fe: 50 }, desc: 'Take 14% less damage.' },
+  { id: 'armor2', name: 'Chainmail Hauberk', red: 0.27, cost: { fe: 120 }, desc: 'Take 27% less damage.' },
+  { id: 'armor3', name: "Knight's Plate", red: 0.4, cost: { fe: 250 }, desc: 'Take 40% less damage.' },
+];
+export const RANGED = [
+  null,
+  { id: 'bow', name: 'Hunting Bow', dmg: 24, cd: 0.95, speed: 46, ammo: 12, cost: { au: 10 }, desc: 'Comes with 12 arrows.' },
+  { id: 'longbow', name: 'Longbow', dmg: 40, cd: 1.15, speed: 60, ammo: 12, cost: { au: 26 }, desc: 'Flatter and deadlier. 12 arrows.' },
+  { id: 'ballista', name: 'Hand Ballista', dmg: 45, cannon: 135, cd: 2.6, speed: 55, ammo: 2, cost: { au: 48 }, desc: 'Built to crack cannon turrets. Comes with 2 bolts.' },
+];
+export const PICKS = [
+  null,
+  { id: 'pick1', name: 'Iron Pickaxe', gate: 48, cannon: 62, cost: { fe: 60 }, desc: 'Breaks gates and cannons. Yours for good, even after death.' },
+  { id: 'pick2', name: 'Steel Pickaxe', gate: 72, cannon: 92, cost: { au: 22 }, desc: 'Permanent. +50% breaking power.' },
+  { id: 'pick3', name: 'Pearl-tempered Pickaxe', gate: 105, cannon: 135, cost: { pe: 8 }, desc: 'Permanent. More than double power.' },
+  { id: 'pick4', name: 'Rune-forged Pickaxe', gate: 150, cannon: 190, cost: { ru: 8 }, desc: 'Permanent. Triple power.' },
+];
+export const CONSUM = {
+  arrows: { name: 'Arrows ×8', give: 8, cost: { au: 2 }, desc: 'For bow or longbow.' },
+  bolts: { name: 'Ballista Bolts ×2', give: 2, cost: { au: 9 }, desc: 'Dear, but cannons hate them.' },
+  bomb: { name: 'Powder Keg', give: 1, max: 5, cost: { au: 7 }, desc: 'Throw it. Blasts people, barricades and gates.' },
+  wall: { name: 'Wooden Barricade', give: 1, max: 5, cost: { au: 4 }, desc: 'Cover against arrows. Place in front of you.' },
+  ladder: { name: 'Siege Ladder', give: 1, max: 2, cost: { au: 14 }, desc: 'Place against an enemy curtain wall. Your warriors use it too.' },
+  haggis: { name: 'Haggis', give: 1, max: 5, cost: { fe: 18 }, desc: 'Eat to restore 60 health.' },
+};
+export const TEAMUP = {
+  armor: { name: 'Blessed Mail', cost: [4, 7, 11], cur: 'pe', desc: 'All players take 8% less damage per level.' },
+  damage: { name: 'Kelpie-honed Edges', cost: [4, 7, 11], cur: 'pe', desc: 'All player weapons deal +12% damage per level.' },
+  hearth: { name: 'Hearth Blessing', cost: [3, 5, 8], cur: 'pe', desc: 'Teammates heal +4 health/s per level inside the castle.' },
+  pillar: { name: 'Gate-tower Archers', cost: [3, 5, 8], cur: 'pe', desc: 'One more archer on each of the two gate towers.' },
+  forge: { name: 'Bellows of the Deep', cost: [4, 6, 9], cur: 'pe', desc: 'Forge makes 40% more iron and gold per level.' },
+  mdmg: { name: 'Sharpened Spears', cost: [12, 22, 36], cur: 'au', desc: 'Minions deal +20% damage per level.' },
+  mhp: { name: 'Clan Mail', cost: [12, 22, 36], cur: 'au', desc: 'Minions gain +20% health per level.' },
+  mwave: { name: 'Muster the Clan', cost: [18, 32, 48], cur: 'au', desc: 'Each wave brings +2 warriors (and an archer on levels 2 and 3).' },
+};
+export const SIEGE = {
+  ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rolls to the gate and pounds it.' },
+  catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Stops short of the moat and hurls boulders at gates.' },
+  hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'The green fairy hound. Swift hunter that tears into minions and players.' },
+  troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
+  giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
+};
+export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7 };
+export const UNITS = [
+  { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
+  { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
+  { hp: 4200, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
+  { hp: 2200, r: 1.2, h: 4.6, speed: 2.9, dmg: 85, cd: 3.4, range: 3.6, gate: 170, splash: 4.6 },
+  { hp: 480, r: 0.8, h: 2.0, speed: 7.2, dmg: 26, cd: 0.9, range: 2.4, gate: 14 },
+  { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
+  { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
+  { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },
+];
+export const PLAYER_HP = 150;
+export const EVENT_LEN = 80;
+export const EVENTS = [
+  { side: 0, first: 0, every: 300, cur: 'pe', count: 16, name: "The Kelpie's Pool", short: 'Kelpie' },
+  { side: 1, first: 600, every: 300, cur: 'ru', count: 20, name: "The Cailleach's Ring", short: 'Cailleach' },
+];
+export const nextEvent = (ev, t) => (t <= ev.first ? ev.first : ev.first + Math.ceil((t - ev.first) / ev.every) * ev.every);

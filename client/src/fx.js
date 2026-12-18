@@ -1,0 +1,47 @@
+// Puffs, sparks, sword arcs, shockwaves, arrows and cannonballs.
+import * as THREE from 'three';
+import { itemGeo } from './chars.js';
+import { toon, outlineMat } from './toon.js';
+
+const N = 900;
+export class FX {
+  constructor(scene) {
+    this.scene = scene; this.p = []; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.k = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); for (const x of [this.a, this.c, this.k]) x.setUsage(THREE.DynamicDrawUsage); g.setAttribute('a', this.a); g.setAttribute('c', this.c); g.setAttribute('k', this.k);
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec4 a,c;attribute vec2 k;varying vec4 vC;varying vec2 vU,vK;void main(){vC=c;vK=k;vU=position.xy;vec4 p=viewMatrix*vec4(a.xyz,1.);float s=sin(k.y),o=cos(k.y);p.xy+=mat2(o,-s,s,o)*position.xy*a.w;gl_Position=projectionMatrix*p;}',
+      fragmentShader: `varying vec4 vC;varying vec2 vU,vK;void main(){float r=length(vU),A=1.;vec3 c=vC.rgb;
+        if(vK.x<.5){ float b=r+.10*sin(atan(vU.y,vU.x)*5.+vK.y*3.); if(b>.92)discard; c*=b>.80?.62:1.; c=mix(c,c*.80,step(.15,dot(vU,vec2(.5,-.8)))); A=step(r*.0+.001,vC.a)*clamp(vC.a*1.6,0.,1.); }
+        else if(vK.x<1.5){ float st=abs(vU.x*vU.y)*9.+r*r*.6; if(st>.55)discard; c=mix(vec3(1.),c,smoothstep(.0,.35,st)); A=vC.a; }
+        else { A=vC.a*pow(max(0.,1.-r),1.6); }
+        gl_FragColor=vec4(c,A);
+        #include <colorspace_fragment>
+      }` });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh); this.geo = g;
+    this.arcs = []; this.rings = []; this.proj = new Map(); this.lobs = []; this.mat = toon({ rim: 0.3 }); this.col = new THREE.Color(); this.stuck = [];
+  }
+  add(x, y, z, o = {}) { if (this.p.length >= N) this.p.shift(); this.col.set(o.c ?? 0xffffff); const s = o.sp ?? 1; this.p.push({ x, y, z, vx: (o.vx ?? (Math.random() - 0.5) * 2 * s), vy: o.vy ?? Math.random() * 1.5 * s, vz: o.vz ?? (Math.random() - 0.5) * 2 * s, g: o.g ?? 0, d: o.drag ?? 1.5, r0: o.r ?? 0.2, r1: o.r1 ?? (o.r ?? 0.2) * 1.8, t: 0, T: o.T ?? 0.6, k: o.k ?? 0, rot: Math.random() * 6.28, R: this.col.r, G: this.col.g, B: this.col.b, a: o.a ?? 1 }); }
+  puff(x, y, z, n = 5, c = 0xd8cbb0, r = 0.25, sp = 1.5) { for (let i = 0; i < n; i++) this.add(x + (Math.random() - 0.5) * r * 2, y, z + (Math.random() - 0.5) * r * 2, { c, r: r * (0.6 + Math.random() * 0.7), sp, T: 0.45 + Math.random() * 0.4 }); }
+  spark(x, y, z, n = 6, c = 0xffd04a, r = 0.16, sp = 5) { for (let i = 0; i < n; i++) this.add(x, y, z, { c, k: 1, r: r * (0.6 + Math.random() * 0.8), r1: 0.02, sp, vy: (Math.random() - 0.2) * sp, g: 9, T: 0.22 + Math.random() * 0.25 }); }
+  boom(x, y, z, s = 1) { for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 5; this.add(x, y + 0.3, z, { c: i % 3 ? 0xff9a2e : 0xffe27a, r: 0.45 * s, r1: 1.1 * s, vx: Math.cos(a) * v * s, vy: 1 + Math.random() * 5 * s, vz: Math.sin(a) * v * s, drag: 4, T: 0.3 + Math.random() * 0.2 }); } for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28; this.add(x, y + 0.4, z, { c: 0x5a5560, r: 0.5 * s, r1: 1.5 * s, vx: Math.cos(a) * 3 * s, vy: 2 + Math.random() * 3, vz: Math.sin(a) * 3 * s, drag: 2, T: 0.8 + Math.random() * 0.5 }); } this.spark(x, y + 0.5, z, 10, 0xffd04a, 0.35 * s, 11); this.ring(x, y + 0.1, z, 3.2 * s, 0xffe6a0); }
+  ring(x, y, z, R, c) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, y + 0.08, z); this.scene.add(m); this.rings.push({ m, R, t: 0 }); }
+  arc(x, y, z, yaw, kind, c = 0xffffff, R = 2) { const m = new THREE.Mesh(arcGeo, arcMat(c)); m.position.set(x, y + 1.1, z); m.rotation.set(0, yaw, 0, 'YXZ'); if (kind === 1) { m.rotation.z = 0.3; m.rotation.x = -0.42; } else if (kind === 2) { m.rotation.z = -0.3; m.rotation.x = -0.42; m.scale.x = -1; } else { m.rotation.z = Math.PI / 2 - 0.55; } const s = R / 2; m.scale.multiplyScalar(s); this.scene.add(m); this.arcs.push({ m, t: 0 }); }
+  shoot(ev) { const m = new THREE.Mesh(itemGeo(ev.k), this.mat), o = new THREE.Mesh(itemGeo(ev.k), outlineMat(0.6)); m.add(o); m.position.set(...ev.p); this.scene.add(m); this.proj.set(ev.id, { m, v: ev.v.slice(), g: ev.g, k: ev.k, t: 0 }); }
+  endShot(id, p, stick) { const q = this.proj.get(id); if (!q) return; this.proj.delete(id); if (stick && q.k !== 'bomb') { q.m.position.set(...p); this.stuck.push({ m: q.m, t: 6 }); if (this.stuck.length > 30) this.scene.remove(this.stuck.shift().m); } else this.scene.remove(q.m); }
+  lob(ev) { if (this.lobs.length > 110) return; const m = new THREE.Mesh(itemGeo(ev.k), this.mat); if (ev.k !== 'arrow') m.add(new THREE.Mesh(itemGeo(ev.k), outlineMat(1))); m.position.set(...ev.a); this.scene.add(m); const d = Math.hypot(ev.b[0] - ev.a[0], ev.b[2] - ev.a[2]); this.lobs.push({ m, a: ev.a, b: ev.b, T: ev.T, t: 0, h: ev.k === 'boulder' ? 13 : ev.k === 'ball' ? 1.5 + d * 0.03 : 0.5 + d * 0.06, k: ev.k }); }
+  update(dt, onLand) {
+    let n = 0; const A = this.a.array, C = this.c.array, K = this.k.array;
+    for (let i = this.p.length - 1; i >= 0; i--) { const p = this.p[i]; p.t += dt; if (p.t >= p.T) { this.p.splice(i, 1); continue; } const f = Math.exp(-p.d * dt); p.vx *= f; p.vz *= f; p.vy = p.vy * f - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+    for (const p of this.p) { const u = p.t / p.T, j = n * 4; A[j] = p.x; A[j + 1] = p.y; A[j + 2] = p.z; A[j + 3] = (p.r0 + (p.r1 - p.r0) * (1 - (1 - u) * (1 - u))) * (p.k === 0 ? Math.min(1, (1 - u) * 3) : 1); C[j] = p.R; C[j + 1] = p.G; C[j + 2] = p.B; C[j + 3] = p.a * (1 - u * u); K[n * 2] = p.k; K[n * 2 + 1] = p.rot; n++; }
+    this.geo.instanceCount = n; this.a.needsUpdate = this.c.needsUpdate = this.k.needsUpdate = true;
+    for (let i = this.rings.length - 1; i >= 0; i--) { const r = this.rings[i]; r.t += dt / 0.45; if (r.t >= 1) { this.scene.remove(r.m); r.m.material.dispose(); this.rings.splice(i, 1); continue; } r.m.scale.setScalar(r.R * (1 - (1 - r.t) ** 3)); r.m.material.opacity = (1 - r.t) * 0.9; }
+    for (let i = this.arcs.length - 1; i >= 0; i--) { const r = this.arcs[i]; r.t += dt / 0.2; if (r.t >= 1) { this.scene.remove(r.m); r.m.material.dispose(); this.arcs.splice(i, 1); continue; } r.m.material.uniforms.t.value = r.t; }
+    for (const q of this.proj.values()) { q.t += dt; const m = q.m; m.position.x += q.v[0] * dt; m.position.y += q.v[1] * dt; m.position.z += q.v[2] * dt; q.v[1] -= q.g * dt; if (q.k === 'bomb') { m.rotation.x += dt * 9; if (Math.random() < 0.6) this.spark(m.position.x, m.position.y + 0.25, m.position.z, 1, 0xffd04a, 0.1, 2); } else look(m, q.v[0], q.v[1], q.v[2]); if (q.t > 4.5) m.visible = false; }
+    for (let i = this.stuck.length - 1; i >= 0; i--) { const q = this.stuck[i]; q.t -= dt; if (q.t <= 0) { this.scene.remove(q.m); this.stuck.splice(i, 1); } }
+    for (let i = this.lobs.length - 1; i >= 0; i--) { const l = this.lobs[i]; l.t += dt; const u = Math.min(1, l.t / l.T), m = l.m, px = m.position.x, py = m.position.y, pz = m.position.z; m.position.set(l.a[0] + (l.b[0] - l.a[0]) * u, l.a[1] + (l.b[1] - l.a[1]) * u + 4 * l.h * u * (1 - u), l.a[2] + (l.b[2] - l.a[2]) * u); if (l.k === 'arrow') look(m, m.position.x - px, m.position.y - py, m.position.z - pz); else { m.rotation.x += dt * 6; if (Math.random() < 0.7) this.add(m.position.x, m.position.y, m.position.z, { c: 0xb8b2b8, r: 0.16, r1: 0.4, sp: 0.4, T: 0.4 }); } if (u >= 1) { this.scene.remove(m); this.lobs.splice(i, 1); onLand(l); } }
+  }
+  clear() { for (const q of this.proj.values()) this.scene.remove(q.m); for (const q of [...this.lobs, ...this.stuck, ...this.arcs, ...this.rings]) this.scene.remove(q.m); this.proj.clear(); this.lobs = []; this.stuck = []; this.arcs = []; this.rings = []; this.p = []; }
+}
+const look = (m, x, y, z) => { const h = Math.hypot(x, z); if (h + Math.abs(y) < 1e-5) return; m.rotation.set(Math.atan2(y, h), Math.atan2(-x, -z), 0, 'YXZ'); };
+const ringGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
+const arcGeo = (() => { const n = 26, P = [], U = [], I = []; for (let i = 0; i <= n; i++) { const k = i / n, a = -1.35 + k * 2.7; for (const r of [1.15, 2.15]) { P.push(Math.sin(a) * r, 0, -Math.cos(a) * r); U.push(k, r > 1.5 ? 1 : 0); } if (i < n) { const v = i * 2; I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; })();
+const arcMat = (c) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(c) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;uniform vec3 c;void main(){float x=1.-u.x;float head=t*1.5;float d=(head-x);float tail=.75-.35*t;if(d<0.||d>tail)discard;float w=1.-d/tail;float th=w*.95;if(u.y<1.-th)discard;vec3 k=mix(c,vec3(1.),step(1.-th*.55,u.y));gl_FragColor=vec4(k,(1.-t)*.95);\n#include <colorspace_fragment>\n}' });
