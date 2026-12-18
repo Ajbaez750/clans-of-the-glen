@@ -84,7 +84,7 @@ function msg(o) {
 }
 function startMatch(o) {
   endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.evUntil = o.ev; S.scar = o.scar; S.time = o.time;
-  for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
+  for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; g.hit = -9; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
   S.evUntil.forEach((u, i) => (W.isle[i].on = u > S.time)); ui.game(); initAudio(); play('pipes'); lock();
 }
 function endMatch() { if (!S.on) return; S.on = false; for (const p of S.players.values()) p.hero.dispose(scene); for (const p of S.props.values()) scene.remove(p.m); for (const p of S.picks.values()) scene.remove(p.m); S.players.clear(); S.units.clear(); S.props.clear(); S.picks.clear(); S.dying = []; fx.clear(); W.isle.forEach((i) => (i.on = false)); if (document.pointerLockElement) document.exitPointerLock(); ox.clearRect(0, 0, VW, VH); $('vig').style.opacity = 0; $('hud').hidden = true; }
@@ -102,7 +102,7 @@ function unitMsg(d) {
   for (const [id, u] of S.units) if (!seen.has(id)) { if (!u.gone) S.units.delete(id); }
 }
 function snap(o) {
-  if (!S.on) return; S.time = o.T; S.g = o.g; S.f = o.f; S.tick = o.k; const seen = new Set();
+  if (!S.on) return; S.time = o.T; for (const t of [0, 1]) for (const i of [0, 1]) if (o.g[t][i] < S.g[t][i]) C[t].gates[i].hit = now(); S.g = o.g; S.f = o.f; S.tick = o.k; const seen = new Set();
   for (const a of o.p) {
     const id = a[0]; seen.add(id); let p = S.players.get(id); const inf = S.info.get(id); if (!inf) continue;
     if (!p) { p = { id, h: [], hero: new Hero(scene, inf.team, id), x: a[1], y: a[2], z: a[3], yaw: a[4], spd: 0, ph: id, animN: a[10], at: 1, die: 0 }; S.players.set(id, p); }
@@ -238,7 +238,7 @@ function land(l) { const p = l.b; if (l.k === 'ball') { fx.puff(...p, 6, 0x6a647
 /** A clan's own gates open for its people and close behind them. The other clan only ever sees them shut. */
 function swing(q, t, broken, dt) {
   let near = false;
-  if (S.on && t === S.myTeam && !broken) {
+  if (S.on && t === S.myTeam && !broken && now() - (q.hit ?? -9) > 3) { // a gate struck in the last 3 seconds stays barred
     const R = q.want ? 10 : 7.5, by = (e, r) => e.y < 5 && Math.abs(e.x) < 8 + r && Math.abs(e.z - q.z) < R + r;
     for (const p of S.players.values()) if (p.team === t && p.alive && by(p, 0)) { near = true; break; }
     if (!near) for (const u of S.units.values()) if (u.team === t && u.type !== 7 && by(u, UNITS[u.type].r)) { near = true; break; }
