@@ -246,7 +246,7 @@ function swing(q, t, broken, dt) {
   if (near !== !!q.want) { q.want = near ? 1 : 0; play('gate', [0, 2, q.z], near ? 1 : 0.8); }
   const d = q.want - q.open; if (!d) return; q.open += Math.sign(d) * Math.min(Math.abs(d), dt / (q.want ? 0.65 : 0.9));
   const k = q.open * q.open * (3 - 2 * q.open); q.leaves[0].rotation.y = -1.48 * k; q.leaves[1].rotation.y = 1.48 * k; // inwards
-  if (q.port) { q.port.position.y = 6.5 * k; q.port.scale.y = 1 - 0.56 * k; }
+  q.port.position.y = 6.5 * k; q.port.scale.y = 1 - 0.56 * k;
   if (!q.want && q.open === 0) play('wood', [0, 2, q.z], 0.7);
 }
 function castleFx(n, dt) {

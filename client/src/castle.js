@@ -187,7 +187,7 @@ function buildCastle(world, W, t, quality) {
   const stoneMesh = inked(S.build(), sm, 1.1); scene.add(stoneMesh); scene.add(inked(P.build(), pm, 0.9));
   im.emissive = new THREE.Color(0x3a3040); const inner = inked(I.build(), im, 0.7, { cast: false }); scene.add(inner); C.stone = stoneMesh; scene.add(inked(E.build(), new THREE.MeshBasicMaterial({ vertexColors: true }), 0.5, { cast: false, receive: false }));
 
-  // ---- gates: two leaves hung on their outer edges, and a portcullis that lifts into the arch at the front
+  // ---- gates: two leaves hung on their outer edges behind a portcullis
   for (const k of [0, 1]) {
     const w = k ? 7 : 8, h = k ? 6.5 : 7, lw = w / 2, oak = k ? 0x6a3b26 : 0x6d4a31, mat = toon({ flash: true }), gate = new THREE.Group(), leaves = [];
     for (const sx of [-1, 1]) { // leaf geometry runs from its hinge towards the middle
@@ -198,7 +198,9 @@ function buildCastle(world, W, t, quality) {
       for (const z of [-0.42, 0.42]) g.torus(0.28, 0.06, { p: [X(lw - 0.6), 2.4, z], c: k ? 0xffe08a : 0x9a9aa8 });
       const m = inked(g.build(), mat, 1); m.position.x = sx * lw; gate.add(m); leaves.push(m);
     }
-    let port = null; if (!k) { const g = new Geo(); for (let i = 0; i < 7; i++) { g.box(0.2, h, 0.2, { p: [-3.4 + i * 1.13, h / 2, 0], c: 0x34333f }); g.cone(0.15, 0.4, 4, { p: [-3.4 + i * 1.13, 0.1, 0], r: [Math.PI, 0, 0], c: 0x34333f }); } for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * 1.35, 0], c: 0x34333f }); port = inked(g.build(), mat, 1); port.position.z = -0.75; gate.add(port); }
+    // iron bars on the outer face, lifting into the arch
+    const g = new Geo(), step = (w - 1.2) / 6; for (let i = 0; i < 7; i++) { const x = -w / 2 + 0.6 + i * step; g.box(0.2, h, 0.2, { p: [x, h / 2, 0], c: 0x34333f }); g.cone(0.15, 0.4, 4, { p: [x, 0.1, 0], r: [Math.PI, 0, 0], c: 0x34333f }); } for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * (h - 1.6) / 4, 0], c: 0x34333f });
+    const port = inked(g.build(), mat, 1); port.position.z = k ? -0.62 : -0.75; gate.add(port);
     gate.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(gate); C.gates.push({ mesh: gate, mat, leaves, port, lz: gate.position.z, z: gate.position.z * TEAM_SIGN[t], shake: 0, open: 0, want: 0 });
   }
   // ---- cannons
