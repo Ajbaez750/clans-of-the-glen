@@ -17,7 +17,7 @@ setVolume(opt.vol);
 
 // ---------------------------------------------------------------- renderer and world
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: opt.q > 0, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = opt.q > 0; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = opt.q > 0; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, 0.12, 1400), ov = $('ov'), ox = ov.getContext('2d');
 let VW = 1, VH = 1, resScale = [0.75, 1, 1.5][opt.q];
 function resize() { VW = innerWidth; VH = innerHeight; const pr = Math.min(devicePixelRatio || 1, resScale); renderer.setPixelRatio(pr); renderer.setSize(VW, VH, false); cam.aspect = VW / VH; cam.updateProjectionMatrix(); const d = Math.min(devicePixelRatio || 1, 2); ov.width = VW * d; ov.height = VH * d; ox.setTransform(d, 0, 0, d, 0, 0); }
@@ -221,13 +221,14 @@ function simStep() {
 const at = (h, k) => { if (h.length === 1 || k <= h[0].k) return [h[0], h[0], 0]; for (let i = h.length - 1; i > 0; i--) if (k >= h[i - 1].k) { const a = h[i - 1], b = h[i]; return [a, b, clamp((k - a.k) / (b.k - a.k || 1), 0, 1.25)]; } return [h[0], h[0], 0]; };
 let lastT = now(), camD = 4, emberT = 0, fpsA = 60, slow = 0; const v = new THREE.Vector3(), tgt = new THREE.Vector3();
 function frame() { requestAnimationFrame(frame); const n = now(), dt = Math.min(0.1, n - lastT); lastT = n; step(n, dt); }
-let needSize = false;
+let needSize = false, frameN = 0;
 function step(n, dt) {
   if (needSize) { needSize = false; resize(); } // resizing clears the canvas, so do it just before drawing
   uTime.value = n; if (S.on) game(n, dt); else menuCam(n);
   for (const f of W.tick) f(n, dt); for (const m of merchants) m(n, dt); castleFx(n, dt); fx.update(dt, land);
   if (S.winter || W.uWinter.value) { const w = S.on && S.winter ? Math.min(1, W.uWinter.value + dt * 0.04) : 0; W.uWinter.value = w; W.sky.material.uniforms.uW.value = w; if (S.on) for (let i = 0; i < (dt > 0.03 ? 4 : 2); i++) fx.add(cam.position.x + (Math.random() - 0.5) * 30, cam.position.y + 4 + Math.random() * 7, cam.position.z + (Math.random() - 0.5) * 30, { c: 0xffffff, r: 0.05, r1: 0.05, vy: -2.2, sp: 1.2, drag: 0.2, T: 3 }); }
   W.sun.target.position.copy(tgt); W.sun.position.copy(tgt).addScaledVector(W.SUN, 100); if (W.grass) { W.grass.uC.value.copy(cam.position); W.grass.uPl.value.set(S.body.x, S.body.y, S.body.z); } W.sky.position.copy(cam.position); W.clouds.position.set(cam.position.x * 0.7, 0, cam.position.z * 0.7);
+  if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true; // shadows at half rate are indistinguishable and much cheaper
   renderer.render(scene, cam);
   // drop resolution once if the machine is struggling
   fpsA += ((1 / Math.max(dt, 0.001)) - fpsA) * 0.02; if (S.on && fpsA < 34 && document.hasFocus() && resScale > 0.6) { slow += dt; if (slow > 5) { resScale = Math.max(0.6, resScale - 0.2); needSize = true; slow = 0; fpsA = 50; } } else slow = 0;
@@ -262,7 +263,7 @@ function game(n, dt) {
     if (item === 'excalibur' && Math.random() < dt * 14) fx.add(x + (Math.random() - 0.5) * 1.2, y + 0.6 + Math.random(), z + (Math.random() - 0.5) * 1.2, { c: 0xa8ecff, k: 1, r: 0.14, vy: 0.8, sp: 0.4, T: 0.6 });
   }
   // ---- minions and monsters
-  for (const u of S.units.values()) { const [a, c, t] = at(u.h, vt), ox1 = u.x, oz1 = u.z; u.x = lerp(a.x, c.x, t); u.y = lerp(a.y, c.y, t); u.z = lerp(a.z, c.z, t); const yw = a.yaw + wrap(c.yaw - a.yaw) * Math.min(1, t); u.yaw += wrap(yw - u.yaw) * Math.min(1, dt * 14); const s = Math.min(9, Math.hypot(u.x - ox1, u.z - oz1) / Math.max(dt, 0.004)); u.spd += (s - u.spd) * Math.min(1, dt * 9); const big = u.type === 2 || u.type === 3, oph = Math.floor(u.ph / Math.PI); u.ph += dt * (big ? 1.1 + u.spd * 1.1 : 2.5 + u.spd * 1.8) * Math.min(1, u.spd * 1.5); if (big && Math.floor(u.ph / Math.PI) !== oph) { const p = [u.x, u.y, u.z]; play('slam', p, 0.35); fx.puff(u.x, u.y + 0.1, u.z, 5, 0xcdbb94, 0.4, 2); shakeAt(p, 0.18); } const cd = [0.8, 0.6, 1.6, 1.55, 0.75, 1.4, 1.0, 0.6][u.type]; if (u.at < 1) u.at = Math.min(1, u.at + dt / cd); u.born = Math.min(1, u.born + dt * 3); u.hurt = Math.max(0, u.hurt - dt); crowd.draw(u, n); }
+  for (const u of S.units.values()) { const [a, c, t] = at(u.h, vt), ox1 = u.x, oz1 = u.z; u.x = lerp(a.x, c.x, t); u.y = lerp(a.y, c.y, t); u.z = lerp(a.z, c.z, t); const yw = a.yaw + wrap(c.yaw - a.yaw) * Math.min(1, t); u.yaw += wrap(yw - u.yaw) * Math.min(1, dt * 14); const s = Math.min(9, Math.hypot(u.x - ox1, u.z - oz1) / Math.max(dt, 0.004)); u.spd += (s - u.spd) * Math.min(1, dt * 9); const big = u.type === 2 || u.type === 3, oph = Math.floor(u.ph / Math.PI); u.ph += dt * (big ? 1.1 + u.spd * 1.1 : 2.5 + u.spd * 1.8) * Math.min(1, u.spd * 1.5); if (big && Math.floor(u.ph / Math.PI) !== oph) { const p = [u.x, u.y, u.z]; play('slam', p, 0.35); fx.puff(u.x, u.y + 0.1, u.z, 5, 0xcdbb94, 0.4, 2); shakeAt(p, 0.18); } const cd = [0.8, 0.6, 1.6, 1.55, 0.75, 1.4, 1.0, 0.6][u.type]; if (u.at < 1) u.at = Math.min(1, u.at + dt / cd); u.born = Math.min(1, u.born + dt * 3); u.hurt = Math.max(0, u.hurt - dt); const ddx = u.x - cam.position.x, ddz = u.z - cam.position.z; if (ddx * -Math.sin(S.yaw) + ddz * -Math.cos(S.yaw) > -10 || S.over) crowd.draw(u, n); }
   for (let i = S.dying.length - 1; i >= 0; i--) { const u = S.dying[i]; u.die += dt * (u.type === 2 ? 1 : 1.8); u.st = 0; u.spd = 0; if (u.die >= 1.25) { S.dying.splice(i, 1); fx.puff(u.x, u.y + 0.3, u.z, u.type >= 2 && u.type < 7 ? 16 : 4, 0xf0e8d8, u.type >= 2 && u.type < 7 ? 1 : 0.3, 1.5); continue; } const d = u.die; u.die = Math.min(1, d); crowd.draw(u, n); u.die = d; } crowd.flush();
   for (const p of S.picks.values()) { p.m.position.y = p.y + Math.sin(n * 2.4 + p.id) * 0.16; p.m.rotation.y = n * 1.6 + p.id; if (Math.random() < dt * 2) fx.add(p.x, p.y, p.z, { c: p.c === 'pe' ? 0x9ff4ff : 0xd9b8ff, k: 1, r: 0.16, vy: 1, sp: 1, T: 0.6 }); }
   // ---- camera
@@ -271,9 +272,9 @@ function game(n, dt) {
     const fx1 = -Math.sin(S.yaw), fz1 = -Math.cos(S.yaw), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), rx = -fz1, rz = fx1, hx = px, hy = py + 1.72, hz = pz; const c = { boxes: ctx(1).boxes.slice(0, 2) }; let sh = 0.62; for (let s = 0.1; s <= 0.75; s += 0.1) if (solidAt(hx + rx * s, hy, hz + rz * s, c)) { sh = Math.max(0, s - 0.25); break; } S.sh = (S.sh ?? sh) + (sh - (S.sh ?? sh)) * Math.min(1, dt * 10); const cx = hx + rx * S.sh, cz = hz + rz * S.sh; let D = 4.1; for (let s = 0.2; s <= 4.3; s += 0.12) { const X = cx - fx1 * cp * s, Y = hy + 0.12 - sp * s, Z = cz - fz1 * cp * s; if (solidAt(X, Y, Z, c) || Y < vheight(X, Z) + 0.15) { D = Math.max(0.35, s - 0.28); break; } } camD = D < camD ? D : camD + (D - camD) * Math.min(1, dt * 6);
     cam.position.set(cx - fx1 * cp * camD, hy + 0.12 - sp * camD, cz - fz1 * cp * camD); const q = S.shake * S.shake * 0.35; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); if (me) me.hero.g.visible = camD > 1.35; tgt.set(px + fx1 * 16, 0, pz + fz1 * 16); const ff = 68 + (b.sprinting ? 5 : 0) + (b.leaping ? 10 : 0) - (S.slot === 2 && mb & 2 ? 22 : 0); cam.fov += (ff - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix();
   }
-  cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); minimap();
+  cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
   S.prompt = me && me.alive ? (nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of an enemy wall' : '') : '';
-  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt, evs: EVENTS.map((e, i) => ({ name: e.name, on: S.evUntil[i] > S.time, left: S.evUntil[i] - S.time, next: nextEvent(e, Math.max(0, S.time)) - Math.max(0, S.time) })) }); }
+  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt, evs: EVENTS.map((e, i) => ({ name: e.name, on: S.evUntil[i] > S.time, left: S.evUntil[i] - S.time, next: nextEvent(e, Math.max(0, S.time)) - Math.max(0, S.time) })) }); } }
 }
 
 // ---------------------------------------------------------------- 2D overlay: names, health, damage numbers
