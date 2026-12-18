@@ -153,6 +153,7 @@ wss.on('connection', (ws) => {
       case 'bot': if (r && r.host === s.pid && r.state === 'lobby') { if (m.fill) for (const t of [0, 1]) while (r.count(t) < r.size) r.addBot(t); else if (m.rm) { const i = r.slots.findIndex((q) => q.pid === m.rm && q.bot); if (i >= 0) r.slots.splice(i, 1); } else if (m.team === 0 || m.team === 1) r.addBot(m.team); r.sync(); } break;
       case 'start': if (r && r.host === s.pid && r.state === 'lobby' && r.count(0) === r.size && r.count(1) === r.size) r.start(); break;
       case 'lobby': if (r && r.state === 'playing' && r.game.over) r.toLobby(); break;
+      case 'chest': if (r && r.game && s.p) { if (m.c) r.game.moveChest(s.pid, m.c, m.n); else r.game.useChest(s.pid, m.open); } break;
       case 'buy': if (r && r.game && s.p) r.game.buy(s.pid, String(m.id)); break;
       case 'chat': { const x = clean(m.m, 120); if (r && x && (ws.lastChat || 0) < Date.now() - 600) { ws.lastChat = Date.now(); for (const q of r.humans) if (!m.team || q.team === s.team) send(q.ws, { t: 'chat', n: s.name, team: s.team, only: m.team ? 1 : 0, m: x }); } break; }
     }

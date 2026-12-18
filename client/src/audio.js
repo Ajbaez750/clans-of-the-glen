@@ -17,6 +17,7 @@ export function play(k, pos, gain = 1) {
     case 'parry': for (const f of [1400, 2100, 3150, 4700]) tone(t, f, 0.6, 0.09 * g, 'triangle', f * 1.01); noise(t, 6000, 1, 0.1, 0.3 * g, 'highpass'); break;
     case 'wood': tone(t, 150 * r, 0.16, 0.5 * g, 'triangle', 60); noise(t, 800 * r, 1.5, 0.09, 0.45 * g); break;
     case 'gate': tone(t, 92 * r, 0.75, 0.16 * g, 'sawtooth', 138 * r, 0.12); noise(t, 420, 5, 0.7, 0.3 * g, 'bandpass', 760); for (let i = 0; i < 5; i++) noise(t + 0.08 + i * 0.12, 2600 * r, 6, 0.05, 0.2 * g); break;
+    case 'lid': tone(t, 150 * r, 0.35, 0.14 * g, 'sawtooth', 230 * r, 0.05); noise(t, 500, 4, 0.3, 0.22 * g, 'bandpass', 900); tone(t + 0.3, 110, 0.14, 0.4 * g, 'triangle', 55); break;
     case 'stone': noise(t, 1500 * r, 2, 0.08, 0.4 * g); tone(t, 620 * r, 0.1, 0.15 * g, 'square', 300); break;
     case 'bow': tone(t, 240 * r, 0.14, 0.25 * g, 'triangle', 90); noise(t, 2200, 1, 0.12, 0.14 * g, 'bandpass', 900); break;
     case 'cannon': tone(t, 95, 0.55, 0.9 * g, 'sine', 28); noise(t, 480, 0.7, 0.4, 0.8 * g, 'lowpass', 90); break;

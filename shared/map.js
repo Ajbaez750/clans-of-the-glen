@@ -116,6 +116,7 @@ function buildCastle(t) {
   // throne dais
   box(-5, 5, 65.5, 73.5, 0, 0.3, 'dais'); box(-4, 4, 66.6, 73.5, 0.3, 0.6, 'dais'); box(-3, 3, 67.7, 73.5, 0.6, 0.9, 'dais');
   // courtyard props
+  box(-14.9, -12.1, 41.1, 42.8, 0, 1.4, 'chest');
   box(12, 17, 24, 27, 0, 1.15, 'stall'); box(-17.2, -13.6, 29.2, 32.2, 0, 1.0, 'forge');
   box(-19.6, -17.4, 28.8, 32.6, 0, 4.5, 'chimney');
   cyl(13, 10.5, 1.4, 0, 1.0, 'well');
@@ -126,7 +127,7 @@ function buildCastle(t) {
   castles[t] = list;
   const at = (x, d, y) => (y === undefined ? { x: x * s, z: toZ(t, d) } : { x: x * s, y, z: toZ(t, d) });
   points[t] = {
-    merchant: at(14.5, 28), shop: at(14.5, 23), forge: at(-13.2, 27.6), spawn: at(0, 34),
+    chest: at(-13.5, 40.3), merchant: at(14.5, 28), shop: at(14.5, 23), forge: at(-13.2, 27.6), spawn: at(0, 34),
     gates: [{ x0: -4, x1: 4, z0: Math.min(toZ(t, 1.6), toZ(t, 2.8)), z1: Math.max(toZ(t, 1.6), toZ(t, 2.8)), y0: 0, y1: 7, x: 0, z: toZ(t, 1.6), team: t, gate: 0 },
             { x0: -3.5, x1: 3.5, z0: Math.min(toZ(t, 48.3), toZ(t, 49.2)), z1: Math.max(toZ(t, 48.3), toZ(t, 49.2)), y0: 0, y1: 6.5, x: 0, z: toZ(t, 48.3), team: t, gate: 1 }],
     throne: { x: 0, y: 0.9, z: toZ(t, 70.3) },

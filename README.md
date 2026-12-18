@@ -28,7 +28,7 @@ npm start        # http://localhost:3000
 | Left click / F | Attack or use item / heavy strike |
 | Right click | Shield. Raise it just before a blow lands to parry and stun. With Excalibur, leap |
 | 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis |
-| E | Trade with your merchant |
+| E | Trade with your merchant, or open the clan chest |
 | Tab, Enter, Esc | Scoreboard, chat (start with `/` for team only), menu |
 
 ## Rules
@@ -39,6 +39,7 @@ npm start        # http://localhost:3000
 - **Ladders** go on the enemy's front wall. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it.
+- **The clan chest** by the back wall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
 - **Kelpie Pearls** rise on the west isle at 0:00 and every 5 minutes. They buy team blessings.
 - **Cailleach Runes** rise on the east isle from 10:00, every 5 minutes. They buy rams, catapults, monsters and Excalibur.
 - **Death** costs all gear except the pickaxe, and half your iron and gold. You return to the courtyard with 3 seconds of protection.

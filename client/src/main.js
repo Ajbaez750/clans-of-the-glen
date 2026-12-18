@@ -77,13 +77,13 @@ function msg(o) {
     case 'left': endMatch(); ui.home([]); break;
     case 'full': startMatch(o); break;
     case 'info': for (const p of o.p) S.info.set(p.id, p); break;
-    case 'inv': { const was = S.inv; S.inv = o; if (o.rng && o.rng !== was.rng && S.on) S.slot = S.slot === 1 ? 1 : S.slot; if (!hasSlot(S.slot)) S.slot = 1; if (ui.open === 'shop') ui.shop(); break; }
-    case 'team': S.team = o; if (ui.open === 'shop') ui.shop(); break;
+    case 'inv': { const was = S.inv; S.inv = o; if (o.rng && o.rng !== was.rng && S.on) S.slot = S.slot === 1 ? 1 : S.slot; if (!hasSlot(S.slot)) S.slot = 1; if (ui.open === 'shop') ui.shop(); if (ui.open === 'chest') ui.chest(); break; }
+    case 'team': S.team = o; if (ui.open === 'shop') ui.shop(); if (ui.open === 'chest') ui.chest(); break;
     case 's': snap(o); break; case 'ev': for (const e of o.l) event(e); break; case 'chat': ui.chat(o); break;
   }
 }
 function startMatch(o) {
-  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.evUntil = o.ev; S.scar = o.scar; S.time = o.time;
+  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.evUntil = o.ev; S.scar = o.scar; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
   for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; g.hit = -9; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
   S.evUntil.forEach((u, i) => (W.isle[i].on = u > S.time)); ui.game(); initAudio(); play('pipes'); lock();
 }
@@ -135,6 +135,7 @@ function event(e) {
     case 'lob': fx.lob(e, e.v && (e.v[0] ? S.players : S.units).get(e.v[1])); if (e.k === 'ball') { const c = C[e.c[0]].cannons[e.c[1]]; c.pitch = Math.max(-0.8, Math.atan2(e.b[1] - e.a[1], Math.hypot(e.b[0] - e.a[0], e.b[2] - e.a[2])) + 0.1); c.aimed = now(); c.want = e.c[2]; c.yaw = e.c[2]; c.recoil = 1; fx.puff(...e.a, 7, 0xe4dfe4, 0.4, 2.5); fx.add(...e.a, { c: 0xffd36a, k: 1, r: 1.2, r1: 0.2, T: 0.14, sp: 0, vy: 0 }); play('cannon', e.a); } else if (e.k === 'boulder') play('leap', e.a, 0.8); break;
     case 'slam': { const p = [e.x, e.y, e.z]; fx.ring(e.x, e.y, e.z, e.r, e.k === 'ex' ? 0x8fe6ff : 0xffe0a0); if (e.k === 'ex') { fx.spark(e.x, e.y + 0.3, e.z, 20, 0x9fe4ff, 0.4, 10); play('boom', p, 0.7); } else { fx.puff(e.x, e.y + 0.3, e.z, 16, 0xc8b48a, 0.6, 6); play(e.k === 'ram' ? 'wood' : 'slam', p, 1.2); } shakeAt(p, 0.8); if (e.k === 'giant' || e.k === 'ram') for (const c of C) for (const g of c.gates) if (Math.abs(g.z - e.z) < 3) g.shake = 1; break; }
     case 'got': if (mine) { if (e.c === 'pe' || e.c === 'ru') play('orb'); else play('coin', null, 0.6); S.gotN = S.gotN || []; S.gotN.push({ c: e.c, n: e.n, t: 0 }); if (S.gotN.length > 6) S.gotN.shift(); } break;
+    case 'lid': C[e.team].chest.want = e.on; play('lid', C[e.team].chest.pos, e.on ? 1 : 0.7); break; case 'chestend': if (ui.open === 'chest') { ui.close(); if (S.players.get(S.you)?.alive) lock(); } break;
     case 'toast': ui.toast(e.m); if (e.bad) play('no'); break; case 'bought': if (mine) play('buy'); break;
     case 'heal': if (pl) { for (let i = 0; i < 8; i++) fx.add(pl.x + (Math.random() - 0.5), pl.y + Math.random() * 1.6, pl.z + (Math.random() - 0.5), { c: 0x9fe86a, k: 1, r: 0.16, vy: 1.6, sp: 0.4, T: 0.8 }); play('heal', pos); } break;
     case 'prop+': addProp(e.o); play('wood', [e.o.x, e.o.y, e.o.z]); break; case 'prop-': { const p = S.props.get(e.id); if (p) { scene.remove(p.m); fx.puff(p.o.x, p.o.y + 1, p.o.z, 9, 0xa87a4a, 0.3, 3); play('wood', [p.o.x, p.o.y, p.o.z]); S.props.delete(e.id); props(); } break; }
@@ -191,10 +192,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); ui.score(true, S); return; } if (e.code === 'Space' && !ui.open) e.preventDefault(); if (e.repeat) return;
   if (e.code === 'Enter' && !ui.open) { e.preventDefault(); keys.clear(); ci.hidden = false; ci.focus(); document.exitPointerLock?.(); return; }
   if (e.code === 'Escape') { if (ui.open && ui.open !== 'end') { ui.close(); lock(); } else if (!ui.open) ui.settings(true); return; }
-  if (e.code === 'KeyE') { if (ui.open === 'shop') { ui.close(); lock(); } else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
+  if (e.code === 'KeyE') { if (ui.open === 'shop' || ui.open === 'chest') { ui.close(); lock(); } else if (nearChest(S.myTeam) && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.chest(); net.send({ t: 'chest', open: 1 }); } else if (nearChest(1 - S.myTeam) && !ui.open) ui.toast('Locked. Only the other clan can open this chest.'); else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
   if (e.code === 'KeyF') heavy = true; if (/^Digit[1-7]$/.test(e.code)) pick(+e.code[5]); keys.add(e.code);
 });
 addEventListener('keyup', (e) => { if (e.code === 'Tab') ui?.score(false); keys.delete(e.code); });
+const nearChest = (t) => { const c = points[t].chest; return Math.hypot(S.body.x - c.x, S.body.z - c.z) < 3.3 && S.body.y < 2.5; };
 const nearShop = () => { const m = points[S.myTeam].shop; return Math.hypot(S.body.x - m.x, S.body.z - m.z) < 6.4 && S.body.y < 3; };
 // Esc releases the pointer without a keydown in most browsers, so open the menu from the lock change as well
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.on && !S.over && !ui.open && $('chatin').hidden && document.hasFocus()) setTimeout(() => { if (!document.pointerLockElement && !ui.open && S.on && !S.over && $('chatin').hidden) ui.settings(true); }, 60); });
@@ -253,6 +255,7 @@ function castleFx(n, dt) {
   emberT -= dt; if (emberT <= 0) { emberT = 0.09; for (const t of [0, 1]) { const c = C[t], s = TEAM_SIGN[t]; const z = points[t].forge.z; if (Math.hypot(cam.position.x + 15 * s, cam.position.z - z) < 60) { fx.add(-15.3 * s + (Math.random() - 0.5), 1.3, z + s * 3.1 + (Math.random() - 0.5), { c: Math.random() < 0.5 ? 0xffb03a : 0xff7a24, k: 1, r: 0.12, r1: 0.03, vy: 2 + Math.random() * 2, sp: 0.6, T: 0.8 }); fx.add(-18.5 * s, 8.6, z + s * 3.1, { c: 0x8d8894, r: 0.4, r1: 1.3, vy: 1.6, sp: 0.5, T: 2.2, drag: 0.3 }); } for (const q of c.torch) if (Math.random() < 0.3 && Math.hypot(cam.position.x - q[0], cam.position.z - q[2]) < 30) fx.add(q[0], q[1], q[2], { c: 0xffb03a, r: 0.12, r1: 0.04, vy: 1.4, sp: 0.2, T: 0.4 }); } }
   for (const t of [0, 1]) { const c = C[t], s = TEAM_SIGN[t]; const g = S.on && S.g ? S.g[t] : null;
     c.gates.forEach((q, i) => { const br = g && g[i] <= 0; q.mesh.visible = !br; q.shake = Math.max(0, q.shake - dt * 3); q.mesh.position.z = q.lz + Math.sin(n * 60) * q.shake * 0.12; const r = g ? g[i] / S.max[t][i] : 1; q.mat.color.setScalar(0.55 + 0.45 * r); swing(q, t, br, dt); if (g && r < 0.5 && !br && Math.random() < dt * 5 * (1 - r)) fx.add((Math.random() - 0.5) * 6, 1 + Math.random() * 5, q.z - s * 0.8, { c: 0x6a6470, r: 0.25, r1: 0.8, vy: 1.4, sp: 0.4, T: 1.2 }); });
+    { const q = c.chest, w = S.on ? q.want : 0; q.open += clamp(w - q.open, -dt * 2.6, dt * 2.6); const k = q.open * q.open * (3 - 2 * q.open); q.lid.rotation.x = k * 1.85; if (w && Math.random() < dt * 5) fx.add(q.pos[0] + (Math.random() - 0.5) * 1.6, 0.9, q.pos[2] + (Math.random() - 0.5) * 0.7, { c: 0xffe27a, k: 1, r: 0.13, vy: 1.1, sp: 0.3, T: 0.8 }); }
     c.throne.visible = !(g && g[2] <= 0);
     c.cannons.forEach((k, i) => { const dead = g && g[3 + i] <= 0, idle = g && i > 1 && g[0] > 0; k.recoil = Math.max(0, k.recoil - dt * 3); k.root.rotation.y += wrap(k.yaw - k.root.rotation.y) * Math.min(1, dt * 12); k.barrel.position.z = k.recoil * 0.5; k.piv.rotation.x += ((dead ? -0.5 : idle ? -0.25 : n - (k.aimed || 0) < 5 ? k.pitch : 0.0) - k.piv.rotation.x) * Math.min(1, dt * 3); k.mat.color.setScalar(dead ? 0.35 : 1); if (dead && Math.random() < dt * 6) fx.add(k.root.position.x, k.root.position.y + 1, k.root.position.z, { c: 0x57525e, r: 0.35, r1: 1.2, vy: 1.8, sp: 0.4, T: 1.5 }); });
     const f = S.on ? S.f[t] : [26, 5]; piles[t].forEach((p, k) => (p.m.count = p.o.count = Math.min(p.n, k ? f[1] : Math.ceil(f[0] / 2)))); }
@@ -287,7 +290,7 @@ function game(n, dt) {
     cam.position.set(cx - fx1 * cp * camD, hy + 0.12 - sp * camD, cz - fz1 * cp * camD); const q = S.shake * S.shake * 0.35; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); if (me) me.hero.g.visible = camD > 1.35; tgt.set(px + fx1 * 16, 0, pz + fz1 * 16); const ff = 68 + (b.sprinting ? 5 : 0) + (b.leaping ? 10 : 0) - (S.slot === 2 && mb & 2 ? 22 : 0); cam.fov += (ff - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix();
   }
   cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
-  S.prompt = me && me.alive ? (nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
+  S.prompt = me && me.alive ? (nearChest(S.myTeam) && !ui.open ? '<kbd>E</kbd> Open the clan chest' : nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
   if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt, evs: EVENTS.map((e, i) => ({ name: e.name, on: S.evUntil[i] > S.time, left: S.evUntil[i] - S.time, next: nextEvent(e, Math.max(0, S.time)) - Math.max(0, S.time) })) }); } }
 }
 

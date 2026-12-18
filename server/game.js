@@ -23,7 +23,7 @@ export class Game {
       const gh = 2000 + 350 * size;
       return {
         t, pe: 0, ru: 0, up: { armor: 0, damage: 0, hearth: 0, pillar: 0, forge: 0, mdmg: 0, mhp: 0, mwave: 0 },
-        forge: { fe: 10, au: 0 }, dirty: true,
+        forge: { fe: 10, au: 0 }, chest: { fe: 0, au: 0, pe: 0, ru: 0 }, lid: false, dirty: true,
         gates: [this.struct('gate', t, gh, points[t].gates[0], 0), this.struct('gate', t, Math.round(gh * 0.8), points[t].gates[1], 1)],
         throne: this.struct('throne', t, 1000 + 350 * size, points[t].throne),
         cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, CANNON_HP, c, i), { cd: 1 + i * 0.6, yaw: t ? Math.PI : 0, pitch: 0, lastHit: -99 })),
@@ -77,6 +77,7 @@ export class Game {
   }
   stepP(p) {
     p.invuln = Math.max(0, p.invuln - DT);
+    if (p.atChest && (p.bot || !this.nearChest(p))) { p.atChest = false; this.syncLid(p.team); this.emit({ e: 'chestend', to: p.id }); }
     if (!p.alive) {
       p.respawn -= DT; if (p.queue.length) { p.lastSeq = p.queue.at(-1).q; p.queue.length = 0; }
       if (p.respawn <= 0) this.spawn(p);
@@ -294,6 +295,24 @@ export class Game {
   }
 
   // ------------------------------------------------------------ shop
+  nearChest(p) { const c = points[p.team].chest; return p.alive && p.body.y < 2.5 && (p.body.x - c.x) ** 2 + (p.body.z - c.z) ** 2 < 3.6 ** 2; }
+  /** Open or shut the clan chest for one player. The lid stays up while anyone on the clan is using it. */
+  useChest(id, open) {
+    const p = this.players.get(id); if (!p) return;
+    p.atChest = !!open && this.nearChest(p); this.syncLid(p.team);
+  }
+  syncLid(team) {
+    const T = this.teams[team], up = [...this.players.values()].some((p) => p.team === team && p.atChest);
+    if (up !== T.lid) { T.lid = up; this.emit({ e: 'lid', team, on: up ? 1 : 0 }); }
+  }
+  /** Move n of a currency into the chest (n > 0) or out of it (n < 0). Iron and gold are the player's own; pearls and runes come from the clan purse. */
+  moveChest(id, c, n) {
+    const p = this.players.get(id); if (!p || this.over || !['fe', 'au', 'pe', 'ru'].includes(c) || !Number.isFinite(n)) return false;
+    if (!this.nearChest(p)) { this.emit({ e: 'toast', to: id, m: 'Stand by your clan chest.', bad: 1 }); return false; }
+    const T = this.teams[p.team], purse = c === 'fe' || c === 'au' ? p : T; n = Math.trunc(n);
+    n = n > 0 ? Math.min(n, purse[c]) : -Math.min(-n, T.chest[c]); if (!n) return false;
+    purse[c] -= n; T.chest[c] += n; p.dirty = T.dirty = true; return true;
+  }
   buy(id, item) {
     const p = this.players.get(id); if (!p) return 'No player';
     const T = this.teams[p.team], m = points[p.team].shop, fail = (w) => { this.emit({ e: 'toast', to: id, m: w, bad: 1 }); return w; };
@@ -381,6 +400,7 @@ export class Game {
       if (ax > 26.4) return true;
       for (const [sx, sd] of STAIRS) if ((lx - sx) ** 2 + (d - sd) ** 2 < 23) return true;
       if (lx > 11.4 && lx < 17.6 && d > 23.4 && d < 30) return true;
+      if (lx < -11.9 && lx > -15.1 && d > 40.8) return true;
       if (lx < -12.6 && lx > -20 && d > 28.4 && d < 33) return true;
       return (lx - 13) ** 2 + (d - 10.5) ** 2 < 4;
     }
@@ -671,9 +691,9 @@ export class Game {
   }
   self(p) { const b = p.body; return { q: p.lastSeq, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.onGround ? 1 : 0, b.stam, b.tired, b.leapCd, b.leaping, b.stun].map((v) => Math.round(v * 1000) / 1000) }; }
   inv(p) { return { t: 'inv', fe: p.fe, au: p.au, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick, con: p.con }; }
-  teamMsg(T) { return { t: 'team', team: T.t, pe: T.pe, ru: T.ru, up: T.up }; }
+  teamMsg(T) { return { t: 'team', team: T.t, pe: T.pe, ru: T.ru, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: this.pickups.map((o) => ({ id: o.id, c: o.c, x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: this.pickups.map((o) => ({ id: o.id, c: o.c, x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
   }
 }
