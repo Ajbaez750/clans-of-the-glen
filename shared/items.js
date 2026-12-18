@@ -42,7 +42,7 @@ export const CONSUM = {
   bolts: { name: 'Ballista Bolts ×2', give: 2, cost: { au: 9 }, desc: 'Dear, but cannons hate them.' },
   bomb: { name: 'Powder Keg', give: 1, max: 5, cost: { au: 7 }, desc: 'Throw it. Blasts people, barricades and gates.' },
   wall: { name: 'Wooden Barricade', give: 1, max: 5, cost: { au: 4 }, desc: 'Cover against arrows. Place in front of you.' },
-  ladder: { name: 'Siege Ladder', give: 1, max: 2, cost: { au: 14 }, desc: 'Place against an enemy curtain wall. Your warriors use it too.' },
+  ladder: { name: 'Siege Ladder', give: 1, max: 2, cost: { au: 14 }, desc: 'Place against the enemy front wall. Your warriors use it too.' },
   haggis: { name: 'Haggis', give: 1, max: 5, cost: { fe: 18 }, desc: 'Eat to restore 60 health.' },
 };
 export const TEAMUP = {

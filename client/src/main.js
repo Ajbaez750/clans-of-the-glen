@@ -84,7 +84,7 @@ function msg(o) {
 }
 function startMatch(o) {
   endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.evUntil = o.ev; S.scar = o.scar; S.time = o.time;
-  for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.broken = false; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
+  for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
   S.evUntil.forEach((u, i) => (W.isle[i].on = u > S.time)); ui.game(); initAudio(); play('pipes'); lock();
 }
 function endMatch() { if (!S.on) return; S.on = false; for (const p of S.players.values()) p.hero.dispose(scene); for (const p of S.props.values()) scene.remove(p.m); for (const p of S.picks.values()) scene.remove(p.m); S.players.clear(); S.units.clear(); S.props.clear(); S.picks.clear(); S.dying = []; fx.clear(); W.isle.forEach((i) => (i.on = false)); if (document.pointerLockElement) document.exitPointerLock(); ox.clearRect(0, 0, VW, VH); $('vig').style.opacity = 0; $('hud').hidden = true; }
@@ -235,10 +235,24 @@ function step(n, dt) {
 }
 function menuCam(n) { const a = n * 0.035; cam.fov = 62; cam.updateProjectionMatrix(); cam.position.set(Math.sin(a) * 46 - 6, 13 + Math.sin(n * 0.13) * 3, -8 + Math.cos(a) * 16); cam.lookAt(18, 8, 78); tgt.set(0, 0, 45); crowd.flush(); }
 function land(l) { const p = l.b; if (l.k === 'ball') { fx.puff(...p, 6, 0x6a6470, 0.22, 2.5); fx.spark(...p, 9, 0xffd04a, 0.24, 6); play('hit', p, 1.2); play('stone', p, 0.8); shakeAt(p, 0.15); } else if (l.k === 'boulder') { fx.puff(...p, 22, 0xb9aa90, 0.7, 7); fx.ring(p[0], p[1] - 1.8, p[2], 4, 0xffe0a0); play('slam', p, 1.3); shakeAt(p, 0.8); for (const c of C) for (const g of c.gates) if (Math.abs(g.z - p[2]) < 3) g.shake = 1; } else fx.spark(...p, 2, 0xfff0c0, 0.1, 2); }
+/** A clan's own gates open for its people and close behind them. The other clan only ever sees them shut. */
+function swing(q, t, broken, dt) {
+  let near = false;
+  if (S.on && t === S.myTeam && !broken) {
+    const R = q.want ? 10 : 7.5, by = (e, r) => e.y < 5 && Math.abs(e.x) < 8 + r && Math.abs(e.z - q.z) < R + r;
+    for (const p of S.players.values()) if (p.team === t && p.alive && by(p, 0)) { near = true; break; }
+    if (!near) for (const u of S.units.values()) if (u.team === t && u.type !== 7 && by(u, UNITS[u.type].r)) { near = true; break; }
+  }
+  if (near !== !!q.want) { q.want = near ? 1 : 0; play('gate', [0, 2, q.z], near ? 1 : 0.8); }
+  const d = q.want - q.open; if (!d) return; q.open += Math.sign(d) * Math.min(Math.abs(d), dt / (q.want ? 0.65 : 0.9));
+  const k = q.open * q.open * (3 - 2 * q.open); q.leaves[0].rotation.y = -1.48 * k; q.leaves[1].rotation.y = 1.48 * k; // inwards
+  if (q.port) { q.port.position.y = 6.5 * k; q.port.scale.y = 1 - 0.56 * k; }
+  if (!q.want && q.open === 0) play('wood', [0, 2, q.z], 0.7);
+}
 function castleFx(n, dt) {
   emberT -= dt; if (emberT <= 0) { emberT = 0.09; for (const t of [0, 1]) { const c = C[t], s = TEAM_SIGN[t]; const z = points[t].forge.z; if (Math.hypot(cam.position.x + 15 * s, cam.position.z - z) < 60) { fx.add(-15.3 * s + (Math.random() - 0.5), 1.3, z + s * 3.1 + (Math.random() - 0.5), { c: Math.random() < 0.5 ? 0xffb03a : 0xff7a24, k: 1, r: 0.12, r1: 0.03, vy: 2 + Math.random() * 2, sp: 0.6, T: 0.8 }); fx.add(-18.5 * s, 8.6, z + s * 3.1, { c: 0x8d8894, r: 0.4, r1: 1.3, vy: 1.6, sp: 0.5, T: 2.2, drag: 0.3 }); } for (const q of c.torch) if (Math.random() < 0.3 && Math.hypot(cam.position.x - q[0], cam.position.z - q[2]) < 30) fx.add(q[0], q[1], q[2], { c: 0xffb03a, r: 0.12, r1: 0.04, vy: 1.4, sp: 0.2, T: 0.4 }); } }
   for (const t of [0, 1]) { const c = C[t], s = TEAM_SIGN[t]; const g = S.on && S.g ? S.g[t] : null;
-    c.gates.forEach((q, i) => { const br = g && g[i] <= 0; q.mesh.visible = !br; q.shake = Math.max(0, q.shake - dt * 3); q.mesh.position.z = q.lz + Math.sin(n * 60) * q.shake * 0.12; const r = g ? g[i] / S.max[t][i] : 1; q.mesh.material.color.setScalar(0.55 + 0.45 * r); if (g && r < 0.5 && !br && Math.random() < dt * 5 * (1 - r)) fx.add((Math.random() - 0.5) * 6, 1 + Math.random() * 5, q.z - s * 0.8, { c: 0x6a6470, r: 0.25, r1: 0.8, vy: 1.4, sp: 0.4, T: 1.2 }); });
+    c.gates.forEach((q, i) => { const br = g && g[i] <= 0; q.mesh.visible = !br; q.shake = Math.max(0, q.shake - dt * 3); q.mesh.position.z = q.lz + Math.sin(n * 60) * q.shake * 0.12; const r = g ? g[i] / S.max[t][i] : 1; q.mat.color.setScalar(0.55 + 0.45 * r); swing(q, t, br, dt); if (g && r < 0.5 && !br && Math.random() < dt * 5 * (1 - r)) fx.add((Math.random() - 0.5) * 6, 1 + Math.random() * 5, q.z - s * 0.8, { c: 0x6a6470, r: 0.25, r1: 0.8, vy: 1.4, sp: 0.4, T: 1.2 }); });
     c.throne.visible = !(g && g[2] <= 0);
     c.cannons.forEach((k, i) => { const dead = g && g[3 + i] <= 0, idle = g && i > 1 && g[0] > 0; k.recoil = Math.max(0, k.recoil - dt * 3); k.root.rotation.y += wrap(k.yaw - k.root.rotation.y) * Math.min(1, dt * 12); k.barrel.position.z = k.recoil * 0.5; k.piv.rotation.x += ((dead ? -0.5 : idle ? -0.25 : n - (k.aimed || 0) < 5 ? k.pitch : 0.0) - k.piv.rotation.x) * Math.min(1, dt * 3); k.mat.color.setScalar(dead ? 0.35 : 1); if (dead && Math.random() < dt * 6) fx.add(k.root.position.x, k.root.position.y + 1, k.root.position.z, { c: 0x57525e, r: 0.35, r1: 1.2, vy: 1.8, sp: 0.4, T: 1.5 }); });
     const f = S.on ? S.f[t] : [26, 5]; piles[t].forEach((p, k) => (p.m.count = p.o.count = Math.min(p.n, k ? f[1] : Math.ceil(f[0] / 2)))); }
@@ -273,7 +287,7 @@ function game(n, dt) {
     cam.position.set(cx - fx1 * cp * camD, hy + 0.12 - sp * camD, cz - fz1 * cp * camD); const q = S.shake * S.shake * 0.35; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); if (me) me.hero.g.visible = camD > 1.35; tgt.set(px + fx1 * 16, 0, pz + fz1 * 16); const ff = 68 + (b.sprinting ? 5 : 0) + (b.leaping ? 10 : 0) - (S.slot === 2 && mb & 2 ? 22 : 0); cam.fov += (ff - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix();
   }
   cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
-  S.prompt = me && me.alive ? (nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of an enemy wall' : '') : '';
+  S.prompt = me && me.alive ? (nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
   if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt, evs: EVENTS.map((e, i) => ({ name: e.name, on: S.evUntil[i] > S.time, left: S.evUntil[i] - S.time, next: nextEvent(e, Math.max(0, S.time)) - Math.max(0, S.time) })) }); } }
 }
 

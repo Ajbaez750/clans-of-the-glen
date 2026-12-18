@@ -1,7 +1,7 @@
 // Checks the game rules against the real simulation. Run with: npm test
 import assert from 'node:assert/strict';
 import { Game, DT } from '../server/game.js';
-import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS } from '../shared/map.js';
+import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
 import { UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
 import { K } from '../shared/physics.js';
 
@@ -42,4 +42,10 @@ t('cannon shots hurt one target only', () => { const { g } = setup(); const w = 
 t('front cannons cover everything outside the walls up to the gate', () => { const { g } = setup(); for (const T of g.teams) { const can = (x, d, y = 0) => T.cannons.slice(0, 2).some((c) => g.cannonReach(T, c, x, y, toZ(T.t, d), true)); for (const [x, d] of [[0, -15], [0, -3], [0, 1], [20, -1], [-20, -1], [30, -9], [33, 20], [-33, 20], [33, 45], [38, 30]]) assert.ok(can(x, d), `should reach ${x},${d}`); assert.ok(can(18, -0.6, 8), 'climber on a ladder'); for (const [x, d, y] of [[0, 4], [0, 20], [20, 10], [0, -26], [20, 2.5, 10]]) assert.ok(!can(x, d, y), `must not reach ${x},${d}`); } });
 t('a cannon stays marked as hit after it mends, so its health bar remains', () => { const { g, a } = setup(); assert.equal(g.full().scar[1][0], 0); const c = g.teams[1].cannons[0]; g.hurt(c, 20, a, { pick: 1 }); run(g, 12); assert.equal(c.hp, c.max); assert.equal(g.full().scar[1][0], 1); assert.equal(g.full().scar[1][1], 0); });
 t('castle plan: square yard, cannon on all four corners, throne room behind the back wall, stairs front left and back right', () => { for (const tm of [0, 1]) { const s = tm ? -1 : 1, L = points[tm].cannons.map((c) => [Math.sign(c.x * s), toD(tm, c.z) > 20 ? 1 : 0].join()); assert.deepEqual(L, ['-1,0', '1,0', '-1,1', '1,1']); assert.ok(toD(tm, points[tm].throne.z) > BACK[1]); assert.equal(zoneOf(0, toZ(tm, 30)), 1 + tm); assert.equal(zoneOf(0, toZ(tm, 60)), 3 + tm); assert.equal(zoneOf(22, toZ(tm, 60)), 0); } assert.ok(STAIRS[0][0] < 0 && STAIRS[0][1] < 20 && STAIRS[1][0] > 0 && STAIRS[1][1] > 30); });
+t('nobody can get behind a castle: all four flanks, and jumping off the walls', () => {
+  const walk = (p, g, yaw, s, k = K.SPRINT) => run(g, s, () => { p.yaw = yaw; hold(g, p, k, { mz: 1, yaw }); });
+  for (const tm of [0, 1]) for (const sx of [-1, 1]) for (const x of [41.5, 46, 52, 56]) { const { g, b } = setup(); put(b, sx * x, toZ(tm, -24), terrain(sx * x, toZ(tm, -24))); walk(b, g, tm ? 0 : Math.PI, 9, K.SPRINT | K.JUMP); assert.ok(toD(tm, b.body.z) <= BARRIER_D + 0.01, `flank ${tm} ${sx * x}: d ${toD(tm, b.body.z)}`); }
+  for (const tm of [0, 1]) for (const [x, d, dx, dd] of [[30.6, 20, 1, 0], [-30.6, 20, -1, 0], [24, 47, 0, 1], [-24, 47, 0, 1], [36, 53, 1, 1], [-36, 0, -1, 1], [14, 60, 1, 0], [0, 73, 0, 1]]) for (const leap of [0, 1]) { const s = tm ? -1 : 1, { g, a } = setup(); if (leap) a.wep = 4; put(a, x * s, toZ(tm, d), 13); const yaw = Math.atan2(-dx * s, -dd * s); run(g, 6, () => { a.yaw = yaw; hold(g, a, leap ? K.BLOCK : K.JUMP | K.SPRINT, { mz: 1, yaw, pitch: 0.3 }); }); const D = toD(tm, a.body.z), ax = Math.abs(a.body.x); assert.ok(a.body.y > 9 || D <= BARRIER_D + 0.01 || (ax < 27 && D < 45), `off wall ${tm} ${x},${d} leap ${leap}: ${ax.toFixed(1)},${D.toFixed(1)} y ${a.body.y.toFixed(1)}`); }
+});
+t('ladders go on the front wall only', () => { const { g, a } = setup(); a.con.ladder = 2; put(a, 33, toZ(1, 20)); g.placeLadder(a); assert.equal(g.ladders.length, 0); put(a, -20, toZ(1, -2)); g.placeLadder(a); assert.equal(g.ladders.length, 1); });
 console.log(n + ' rules hold');

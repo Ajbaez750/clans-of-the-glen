@@ -1,4 +1,4 @@
-import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, BUTTRESS_D, STAIRS, midStatics } from '../shared/map.js';
+import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
 import { CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
 import { botThink } from './bot.js';
@@ -167,9 +167,8 @@ export class Game {
     let l = null;
     if (b.y < 2) {
       if (d < 0.2 && d > -4.2 && Math.abs(b.x) > 12.6 && Math.abs(b.x) < 27.2) l = { x: Math.sign(b.x) * Math.max(14.6, Math.abs(b.x)), z: toZ(et, -0.06), nx: 0, nz: -s, front: 1 };
-      else if (Math.abs(b.x) > 31.8 && Math.abs(b.x) < 36.5 && d > 6 && d < 43) { let at = d; for (const q of BUTTRESS_D) if (Math.abs(at - q) < 1.8) at = q + (at < q ? -1.8 : 1.8); l = { x: Math.sign(b.x) * 32.06, z: toZ(et, at), nx: Math.sign(b.x), nz: 0 }; }
     }
-    if (!l) return this.emit({ e: 'toast', to: p.id, m: "Stand close to the outside of the enemy's front or side wall to raise a ladder." });
+    if (!l) return this.emit({ e: 'toast', to: p.id, m: "Stand at the foot of the enemy's front wall to raise a ladder." });
     const mine = this.ladders.filter((q) => q.team === p.team); if (mine.length >= 4) this.removeProp(mine[0]);
     p.con.ladder--; p.dirty = true; p.cd = 0.8; this.setAnim(p, 7, 0.4);
     this.addProp({ type: 'ladder', team: p.team, hp: 320, max: 320, y: 0, ...l });

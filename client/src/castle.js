@@ -187,15 +187,19 @@ function buildCastle(world, W, t, quality) {
   const stoneMesh = inked(S.build(), sm, 1.1); scene.add(stoneMesh); scene.add(inked(P.build(), pm, 0.9));
   im.emissive = new THREE.Color(0x3a3040); const inner = inked(I.build(), im, 0.7, { cast: false }); scene.add(inner); C.stone = stoneMesh; scene.add(inked(E.build(), new THREE.MeshBasicMaterial({ vertexColors: true }), 0.5, { cast: false, receive: false }));
 
-  // ---- gates
+  // ---- gates: two leaves hung on their outer edges, and a portcullis that lifts into the arch at the front
   for (const k of [0, 1]) {
-    const g = new Geo(), w = k ? 7 : 8, h = k ? 6.5 : 7, oak = k ? 0x6a3b26 : 0x6d4a31, n = 10;
-    for (let i = 0; i < n; i++) g.box(w / n * 0.97, h, 0.5, { p: [-w / 2 + (i + 0.5) * w / n, h / 2, 0], c: i % 2 ? oak : shade(oak, 1.18) });
-    for (const y of [0.9, h * 0.5, h - 0.9]) { g.box(w, 0.34, 0.66, { p: [0, y, 0], c: k ? 0xe0aa36 : 0x3b3a46 }); for (let i = 0; i < 9; i++) for (const z of [-0.36, 0.36]) g.sph(0.1, { p: [-w / 2 + 0.45 + i * (w - 0.9) / 8, y, z], c: k ? 0xffe08a : 0x80808f }, 6, 4); } g.box(0.16, h, 0.6, { p: [0, h / 2, 0], c: 0x241b20 });
-    if (k) { for (const x of [-1.75, 1.75]) for (const z of [-0.3, 0.3]) { g.torus(0.8, 0.1, { p: [x, h * 0.72, z], c: 0xf0bd3e }); g.torus(0.42, 0.08, { p: [x, h * 0.72, z], c: 0xf0bd3e }); g.ico(0.22, 0, { p: [x, h * 0.72, z], c: tc.light }); } }
-    else { for (let i = 0; i < 7; i++) g.box(0.2, h, 0.2, { p: [-3.4 + i * 1.13, h / 2, -s * 0.75], c: 0x34333f }); for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * 1.35, -s * 0.75], c: 0x34333f }); for (let i = 0; i < 7; i++) g.cone(0.15, 0.4, 4, { p: [-3.4 + i * 1.13, 0.1, -s * 0.75], r: [Math.PI, 0, 0], c: 0x34333f }); }
-    for (const x of [-0.6, 0.6]) g.torus(0.28, 0.06, { p: [x, 2.4, -s * 0.42], c: k ? 0xffe08a : 0x9a9aa8 });
-    const m = inked(g.build(), toon({ flash: true }), 1); m.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(m); C.gates.push({ mesh: m, lz: m.position.z, z: m.position.z * TEAM_SIGN[t], shake: 0 });
+    const w = k ? 7 : 8, h = k ? 6.5 : 7, lw = w / 2, oak = k ? 0x6a3b26 : 0x6d4a31, mat = toon({ flash: true }), gate = new THREE.Group(), leaves = [];
+    for (const sx of [-1, 1]) { // leaf geometry runs from its hinge towards the middle
+      const g = new Geo(), X = (u) => -sx * u; for (let i = 0; i < 5; i++) g.box(lw / 5 * 0.97, h, 0.5, { p: [X((i + 0.5) * lw / 5), h / 2, 0], c: (i + (sx > 0 ? 1 : 0)) % 2 ? oak : shade(oak, 1.18) });
+      for (const y of [0.9, h * 0.5, h - 0.9]) { g.box(lw - 0.04, 0.34, 0.66, { p: [X(lw / 2), y, 0], c: k ? 0xe0aa36 : 0x3b3a46 }); for (let i = 0; i < 5; i++) for (const z of [-0.36, 0.36]) g.sph(0.1, { p: [X(0.4 + i * (lw - 0.8) / 4), y, z], c: k ? 0xffe08a : 0x80808f }, 6, 4); }
+      g.box(0.08, h, 0.6, { p: [X(lw - 0.04), h / 2, 0], c: 0x241b20 }); g.cyl(0.14, 0.14, h, 7, { p: [X(0.06), h / 2, 0], c: 0x3b3a46 });
+      if (k) for (const z of [-0.3, 0.3]) { g.torus(0.8, 0.1, { p: [X(lw / 2), h * 0.72, z], c: 0xf0bd3e }); g.torus(0.42, 0.08, { p: [X(lw / 2), h * 0.72, z], c: 0xf0bd3e }); g.ico(0.22, 0, { p: [X(lw / 2), h * 0.72, z], c: tc.light }); }
+      for (const z of [-0.42, 0.42]) g.torus(0.28, 0.06, { p: [X(lw - 0.6), 2.4, z], c: k ? 0xffe08a : 0x9a9aa8 });
+      const m = inked(g.build(), mat, 1); m.position.x = sx * lw; gate.add(m); leaves.push(m);
+    }
+    let port = null; if (!k) { const g = new Geo(); for (let i = 0; i < 7; i++) { g.box(0.2, h, 0.2, { p: [-3.4 + i * 1.13, h / 2, 0], c: 0x34333f }); g.cone(0.15, 0.4, 4, { p: [-3.4 + i * 1.13, 0.1, 0], r: [Math.PI, 0, 0], c: 0x34333f }); } for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * 1.35, 0], c: 0x34333f }); port = inked(g.build(), mat, 1); port.position.z = -0.75; gate.add(port); }
+    gate.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(gate); C.gates.push({ mesh: gate, mat, leaves, port, lz: gate.position.z, z: gate.position.z * TEAM_SIGN[t], shake: 0, open: 0, want: 0 });
   }
   // ---- cannons
   for (let i = 0; i < 4; i++) { const p = points[t].cannons[i], c = cannonMesh(tc, 1.25); c.root.position.set(p.x, p.y - 0.05, p.z); c.root.rotation.y = t ? Math.PI : 0; c.yaw = c.want = c.root.rotation.y; world.add(c.root); C.cannons.push(c); }

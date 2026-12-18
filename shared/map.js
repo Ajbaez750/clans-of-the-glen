@@ -161,8 +161,21 @@ export function staticsNear(z, x) {
   return midStatics;
 }
 
+/** Nobody gets round the back: invisible walls run from the front corner towers out to the hills, and along the outside of the side and back walls. */
+export const BARRIER_D = -4;
+function clampFlanks(e) {
+  const t = e.z > 0 ? 0 : 1, d = toD(t, e.z), ax = Math.abs(e.x); if (d <= BARRIER_D) return;
+  // where one may be past that line: the castle itself, its corner towers, and the throne room
+  const spots = [[Math.min(ax, 31.6), Math.min(d, 49.2)], [Math.min(ax, 14.9), Math.min(d, 74.9)]];
+  for (const c of [-2, BACK[1] + 2]) { const dx = ax - 34, dd = d - c, l = Math.hypot(dx, dd) || 1, k = Math.min(1, 5.8 / l); spots.push([34 + dx * k, c + dd * k]); }
+  spots.push([ax, BARRIER_D]);
+  let best = null, bd = 1e-6;
+  for (const p of spots) { const q = (p[0] - ax) ** 2 + (p[1] - d) ** 2; if (q < 1e-6) return; if (!best || q < bd) { bd = q; best = p; } }
+  e.x = Math.sign(e.x || 1) * best[0]; e.z = toZ(t, best[1]);
+}
 /** Keep anything that walks inside the playable glen. */
 export function clampWorld(e) {
+  clampFlanks(e);
   const az = Math.abs(e.z);
   if (Math.abs(e.x) > 57) {
     if (az > 60) { if (az - 60 < Math.abs(e.x) - 57) e.z = Math.sign(e.z) * 60; else e.x = Math.sign(e.x) * 57; }
