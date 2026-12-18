@@ -71,7 +71,7 @@ export function buildWorld(scene, quality) {
         float road=min(ax-3.1,max(az-2.2,-(ax-3.)))+ (n-.5)*3.2+(n2-.5)*.7; if(ax>54.)road=9.;
         if(d<-9.){ vec3 dirt=mix(vec3(.50,.36,.20),vec3(.62,.47,.28),step(.5,n2)); dirt=mix(dirt,vec3(.70,.57,.38),step(.78,vn(p*3.1))*.7); c=mix(c,vec3(.29,.40,.12),step(road,.75)); c=mix(c,dirt,step(road,.2)); }
         // castle yard: cobbles and packed earth
-        float yard=max(ax-27.5,max(4.-d,d-76.)); if(yard<0.){ vec2 q=p*1.15; q.x+=mod(floor(q.y),2.)*.5+h21(vec2(floor(q.y),2.))*.3; vec2 f=fract(q); vec2 e=min(f,1.-f); float mo=1.-smoothstep(.04,.04+fwidth(q.y)*1.6+.05,min(e.x,e.y)); float tn=h21(floor(q));
+        float yard=max(ax-27.5,max(4.-d,d-45.)); if(yard<0.){ vec2 q=p*1.15; q.x+=mod(floor(q.y),2.)*.5+h21(vec2(floor(q.y),2.))*.3; vec2 f=fract(q); vec2 e=min(f,1.-f); float mo=1.-smoothstep(.04,.04+fwidth(q.y)*1.6+.05,min(e.x,e.y)); float tn=h21(floor(q));
           vec3 cob=mix(vec3(.47,.45,.43),vec3(.58,.55,.50),step(.45,tn)); cob*=1.-.35*mo*(1.-smoothstep(.1,.5,fwidth(q.y))); float gr=step(.62,fbm(p*.3+9.))*step(3.2,ax); c=mix(cob,c*.92,gr); }
         else if(d>-10.5&&d<91.&&ax<43.){ float ed=step(.5,n+.1*n2); c=mix(c,vec3(.46,.40,.30),ed*.55);}
         float steep=1.-normalize(vWn).y; float bank=step(.16,steep)*step(vW.y,-.12); c=mix(c,vec3(.42,.36,.28)*(.85+.3*step(.5,n2)),bank); c=mix(c,vec3(.80,.72,.50)*(.9+.15*step(.5,n2)),step(vW.y,-.55)*step(60.,ax)*(1.-step(62.,az)));
@@ -206,7 +206,7 @@ export function buildWorld(scene, quality) {
 function snowAt(x, z) { return smooth(21, 16, Math.hypot(x - ISLE_X, z)); }
 function grassMask(x, z) {
   const ax = Math.abs(x), az = Math.abs(z), d = az - G, h = terrain(x, z); if (h < -0.35) return 0;
-  if (ax < 4.6 || (az < 4 && ax < 55)) return 0; if (d > -11 && d < 91 && ax < 43) { if (d > 4 && d < 76 && ax < 27.5) return 0; return ax > 32 && ax < 43 && d > 6 ? 0.85 : d < 0 && d > -10 && ax > 12 && ax < 27 ? 0.7 : 0; }
+  if (ax < 4.6 || (az < 4 && ax < 55)) return 0; if (d > -11 && d < 91 && ax < 43) { if ((d > 4 && d < 46 && ax < 27.5) || (d > 45 && d < 76 && ax < 15)) return 0; if (d > 60 || (d > 50 && ax < 27)) return 0.85; return ax > 32 && ax < 43 && d > 6 ? 0.85 : d < 0 && d > -10 && ax > 12 && ax < 27 ? 0.7 : 0; }
   if (vheight(x, z) > 14) return 0.45; return 1;
 }
 function cloud(r) {

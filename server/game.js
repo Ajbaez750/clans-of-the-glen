@@ -1,6 +1,6 @@
-import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, BUTTRESS_D, midStatics } from '../shared/map.js';
+import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, BUTTRESS_D, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
+import { CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -26,7 +26,7 @@ export class Game {
         forge: { fe: 10, au: 0 }, dirty: true,
         gates: [this.struct('gate', t, gh, points[t].gates[0], 0), this.struct('gate', t, Math.round(gh * 0.8), points[t].gates[1], 1)],
         throne: this.struct('throne', t, 1000 + 350 * size, points[t].throne),
-        cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, i < 2 ? 1500 : 1200, c, i), { cd: 1 + i * 0.6, yaw: t ? Math.PI : 0, pitch: 0, lastHit: -99 })),
+        cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, CANNON_HP, c, i), { cd: 1 + i * 0.6, yaw: t ? Math.PI : 0, pitch: 0, lastHit: -99 })),
         guardRespawn: [], lastAlert: -99,
       };
     });
@@ -167,7 +167,7 @@ export class Game {
     let l = null;
     if (b.y < 2) {
       if (d < 0.2 && d > -4.2 && Math.abs(b.x) > 12.6 && Math.abs(b.x) < 27.2) l = { x: Math.sign(b.x) * Math.max(14.6, Math.abs(b.x)), z: toZ(et, -0.06), nx: 0, nz: -s, front: 1 };
-      else if (Math.abs(b.x) > 31.8 && Math.abs(b.x) < 36.5 && d > 6 && d < 73) { let at = d; for (const q of BUTTRESS_D) if (Math.abs(at - q) < 1.8) at = q + (at < q ? -1.8 : 1.8); l = { x: Math.sign(b.x) * 32.06, z: toZ(et, at), nx: Math.sign(b.x), nz: 0 }; }
+      else if (Math.abs(b.x) > 31.8 && Math.abs(b.x) < 36.5 && d > 6 && d < 43) { let at = d; for (const q of BUTTRESS_D) if (Math.abs(at - q) < 1.8) at = q + (at < q ? -1.8 : 1.8); l = { x: Math.sign(b.x) * 32.06, z: toZ(et, at), nx: Math.sign(b.x), nz: 0 }; }
     }
     if (!l) return this.emit({ e: 'toast', to: p.id, m: "Stand close to the outside of the enemy's front or side wall to raise a ladder." });
     const mine = this.ladders.filter((q) => q.team === p.team); if (mine.length >= 4) this.removeProp(mine[0]);
@@ -258,9 +258,14 @@ export class Game {
     } else if (v.kind === 'prop') { v.hp -= dmg; if (v.hp <= 0) this.removeProp(v); }
     else {
       if (v.kind === 'throne' && this.teams[v.team].gates[1].hp > 0) return;
-      dmg *= this.frost; v.hp -= dmg; v.lastHit = this.time; if (byP) byP.gd += dmg;
+      if (v.kind === 'cannon') v.scarred = true; // its health bar can be seen from now on
+      if (v.kind !== 'cannon') dmg *= this.frost; // winter never softens the cannons
+      else if (o.pick) dmg = Math.min(dmg, v.max / MIN_PICK_HITS);
+      v.hp -= dmg; v.lastHit = this.time; if (byP) byP.gd += dmg;
       const T = this.teams[v.team];
-      if (this.time - T.lastAlert > 20 && v.hp > 0) { T.lastAlert = this.time; this.emit({ e: 'alert', team: v.team, k: 'attack', m: v.kind === 'throne' ? 'Your throne is under attack!' : v.kind === 'cannon' ? 'A cannon turret is under attack!' : v.idx ? 'The throne room gate is under attack!' : 'Your front gate is under attack!' }); }
+      if (v.kind === 'cannon') { // each cannon raises its own alarm, never drowned out by the gates
+        if (v.hp > 0 && this.time - (v.lastAlert ?? -99) > 10) { v.lastAlert = this.time; this.emit({ e: 'alert', team: v.team, k: 'cannon', c: v.idx, m: `Your ${v.idx > 1 ? 'back' : 'front'} ${v.idx % 2 ? 'right' : 'left'} cannon is under attack!` }); }
+      } else if (this.time - T.lastAlert > 20 && v.hp > 0) { T.lastAlert = this.time; this.emit({ e: 'alert', team: v.team, k: 'attack', m: v.kind === 'throne' ? 'Your throne is under attack!' : v.idx ? 'The throne room gate is under attack!' : 'Your front gate is under attack!' }); }
       if (v.hp <= 0) this.structDown(v, byP);
     }
     if (byP && dmg >= 0.5) this.emit({ e: 'hit', to: byP.id, n: Math.round(dmg), x: r2(v.body ? v.body.x : v.box ? clamp(byP.body.x, v.box.x0, v.box.x1) : v.x), y: r2((v.body ? v.body.y : v.box ? byP.body.y : v.y) + (v.kind === 'u' ? UNITS[v.type].h : 1.9)), z: r2(v.body ? v.body.z : v.z), k: v.kind, kill: v.hp <= 0 ? 1 : 0 });
@@ -367,18 +372,18 @@ export class Game {
   }
   /** Where may minions not stand? Cheap analytic version of the castle plan. */
   blocked(u, x, z) {
-    const t = z > 0 ? 0 : 1, d = toD(t, z), ax = Math.abs(x), r = Math.min(0.9, UNITS[u.type].r);
+    const t = z > 0 ? 0 : 1, d = toD(t, z), ax = Math.abs(x), lx = x * TEAM_SIGN[t], r = Math.min(0.9, UNITS[u.type].r);
     if (d < -21.5) { if (ax > 50) return true; for (const c of midStatics) if (c.tag === 'rock' && (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true; return false; }
     const T = this.teams[t];
     if (d < -8.5) return ax > 4.2 - Math.min(r, 0.6);
     if (d < 0) { if (ax > 39 || (ax > 11 && ax < 14 && d > -1.4)) return true; if ((ax - 8) ** 2 + (d + 1) ** 2 < (3.5 + r * 0.6) ** 2) return true; if ((ax - 34) ** 2 + (d + 2) ** 2 < 42) return true; return false; }
     if (d < 5) return ax > 4 - r * 0.7 || (u.team !== t && T.gates[0].hp > 0 && d > 1.4 - r && d < 3);
-    if (d < 47.8) {
+    if (d < 44.8 - r * 0.3) {
       if (ax > 26.4) return true;
-      if ((x + 23) ** 2 + (d - 12) ** 2 < 23) return true;
-      if (x > 11.4 && x < 17.6 && d > 23.4 && d < 30) return true;
-      if (x < -12.6 && x > -20 && d > 28.4 && d < 33) return true;
-      return (x - 13) ** 2 + (d - 10.5) ** 2 < 4;
+      for (const [sx, sd] of STAIRS) if ((lx - sx) ** 2 + (d - sd) ** 2 < 23) return true;
+      if (lx > 11.4 && lx < 17.6 && d > 23.4 && d < 30) return true;
+      if (lx < -12.6 && lx > -20 && d > 28.4 && d < 33) return true;
+      return (lx - 13) ** 2 + (d - 10.5) ** 2 < 4;
     }
     if (d < 49.8) return ax > 3.5 - r * 0.5 || (u.team !== t && T.gates[1].hp > 0 && d > 48 - r);
     return ax > 12.8 || d > 72.5;
@@ -551,25 +556,31 @@ export class Game {
   }
 
   // ------------------------------------------------------------ cannons, projectiles, objectives
+  /** Can this cannon shoot at a spot? Front pair: anyone outside the walls, right up to the front gate. Inner pair: the courtyard. */
+  cannonReach(T, c, x, y, z, isPlayer) {
+    const d = toD(T.t, z), ax = Math.abs(x);
+    if (c.idx >= 2) return d > 2 && d < 48.5 && ax < 28 && y < 6;
+    if (((ax < 32.5 && d > 0 && d < 50) || (ax < 15.5 && d < 76 && d > 0)) && !(ax < 4 && d < 2.6 && y < 6)) return false; // past the gate, or up on the walls
+    if (isPlayer && !(d > -20 && ax < 52)) return false; // players only once they are over the moat bridge (or wading the moat)
+    return d < 90 && (x - c.x) ** 2 + (z - c.z) ** 2 < 62 ** 2;
+  }
   stepCannons() {
     for (const T of this.teams) for (const c of T.cannons) {
       if (c.hp <= 0) continue;
-      if (c.hp < c.max && this.time - c.lastHit > 4) c.hp = Math.min(c.max, c.hp + 2.5 * DT);
+      if (c.hp < c.max && this.time - c.lastHit > 6) c.hp = Math.min(c.max, c.hp + 8 * DT);
       const inner = c.idx >= 2; c.active = !inner || T.gates[0].hp <= 0;
       c.cd -= DT; if (!c.active || c.cd > 0) continue;
       c.cd = 0.25;
       // warriors first; players only once no enemy minion is left in reach
       let best = null, bd = 1e9;
-      const ok = (x, z, y, min, max) => { const d = toD(T.t, z); return inner ? d > 2 && d < 49 && Math.abs(x) < 28 && y < 6 : d < 0.8 && d > min && y < 8 && Math.hypot(x - c.x, z - c.z) < max; };
-      for (const u of this.units) if (u.team !== T.t && u.hp > 0 && ok(u.x, u.z, u.y, -60, 50)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
-      if (!best) for (const p of this.players.values()) if (p.team !== T.t && p.alive && !(p.invuln > 0) && ok(p.body.x, p.body.z, p.body.y, -20, 60)) { const d = dist2(p.body, c); if (d < bd) { bd = d; best = p; } }
+      for (const u of this.units) if (u.team !== T.t && u.hp > 0 && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
+      if (!best) for (const p of this.players.values()) if (p.team !== T.t && p.alive && !(p.invuln > 0) && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true)) { const d = dist2(p.body, c); if (d < bd) { bd = d; best = p; } }
       if (!best) continue;
-      const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42;
-      let vx = 0, vz = 0; if (best.kind === 'p') { vx = best.body.vx * 0.75; vz = best.body.vz * 0.75; }
-      const x = tp.x + vx * TT, z = tp.z + vz * TT, y = tp.y + 0.3;
-      c.yaw = Math.atan2(-(x - c.x), -(z - c.z)); c.cd = inner ? 2.6 : 3.0;
-      this.lobs.push({ t: TT, x, y, z, r: 3.1, splash: best.kind === 'p' ? 36 : 46, src: c, k: 'ball' });
-      this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 1.8), r2(c.y + 1.1), r2(c.z - Math.cos(c.yaw) * 1.8)], b: [r2(x), r2(y), r2(z)], T: r2(TT), c: [T.t, c.idx, r2(c.yaw)] });
+      // one ball, one target: it follows whoever it was fired at and hurts nobody else
+      const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
+      c.yaw = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)); c.cd = inner ? 2.2 : 2.4;
+      this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball' });
+      this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
     }
   }
   stepLobs() {
@@ -627,7 +638,7 @@ export class Game {
     for (const p of this.players.values()) this.stepP(p);
     if (this.time < 0) return;
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
-    if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates, cannons and thrones grow more brittle every minute." }); }
+    if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
     this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepEvents();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
@@ -664,6 +675,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, pe: T.pe, ru: T.ru, up: T.up }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: this.pickups.map((o) => ({ id: o.id, c: o.c, x: o.x, y: o.y, z: o.z })), ev: this.eventState.map((s) => s.until) };
+    return { t: 'full', size: this.size, time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: this.pickups.map((o) => ({ id: o.id, c: o.c, x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
   }
 }

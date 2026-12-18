@@ -11,7 +11,7 @@ function route(g, p, x, z) {
   if (here === there && here !== 'm') return [x, z];
   const out = (t) => { // leave castle t
     const d = toD(t, b.z);
-    if (d > 47 && Math.abs(b.x) < 14) return Math.abs(b.x) > 2.4 && d > 51 ? [0, toZ(t, 52)] : [0, toZ(t, 44)];
+    if (d > 43.5 && Math.abs(b.x) < 14) return Math.abs(b.x) > 2.4 && d > 50.5 ? [0, toZ(t, 51.5)] : [0, toZ(t, 41)];
     if (d > 5.5) return Math.abs(b.x) > 2.2 || d > 14 ? [0, toZ(t, Math.abs(b.x) > 9 && d > 16 ? Math.max(14, d - 3) : 7)] : [0, toZ(t, -2)];
     return Math.abs(b.x) > 2.8 && d < -5 && d > -9 ? [0, toZ(t, -7)] : [0, toZ(t, -24)];
   };
@@ -109,7 +109,7 @@ function decide(g, p, a, my, en, home) {
     if (defend && a.seed < 0.6) return;
     // alternate between forge and stall
     a.flip = (a.flip || 0) + 1; const atShop = a.flip % 34 > 27;
-    a.goal = atShop ? { x: 12.5, z: toZ(p.team, 21.5), stop: 1 } : { x: P.forge.x + 1, z: toZ(p.team, 26.6), stop: 1 };
+    a.goal = atShop ? { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 21.5), stop: 1 } : { x: P.forge.x + TEAM_SIGN[p.team], z: toZ(p.team, 26.6), stop: 1 };
   } else {
     const front = g.units.filter((u) => u.team === p.team && u.type <= 1).reduce((m, u) => Math.max(m, toD(et, u.z) * 1), -200);
     const g0 = en.gates[0], g1 = en.gates[1];

@@ -35,12 +35,12 @@ npm start        # http://localhost:3000
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
-- **Cannons** shoot minions first, then players past the moat bridge. The second pair, over the throne hall, wakes when the front gate falls. They mend slowly and never come back once destroyed.
+- **Cannons** hit one target at a time: minions first, then players past the moat bridge, anywhere outside the walls. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Iron and gold** pile up at your forge. Enemies can raid it.
 - **Kelpie Pearls** rise on the west isle at 0:00 and every 5 minutes. They buy team blessings.
 - **Cailleach Runes** rise on the east isle from 10:00, every 5 minutes. They buy rams, catapults, monsters and Excalibur.
 - **Death** costs all gear except the pickaxe, and half your iron and gold. You return to the courtyard with 3 seconds of protection.
-- **Winter** sets in at 12:00. Gates, cannons and thrones grow more brittle, so sieges always end.
+- **Winter** sets in at 12:00. Gates and thrones grow more brittle, so sieges always end.
 
 ## Where things live
 

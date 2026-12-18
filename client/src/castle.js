@@ -1,6 +1,6 @@
 // Castle visuals: curtain walls, towers, battlements, throne hall and original stained glass.
 import * as THREE from 'three';
-import { toZ, TEAM_SIGN, WALL_Y, points, STAIR_R, STAIR_TURNS } from '../../shared/map.js';
+import { BACK, BUTTRESS_D, STAIRS, CANNON, toZ, TEAM_SIGN, WALL_Y, points, STAIR_R, STAIR_TURNS } from '../../shared/map.js';
 import { Geo, toon, inked, stoneMat, outlineMat, uTime, TEAM, mixc, shade } from './toon.js';
 
 const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
@@ -67,8 +67,10 @@ function lancetGeo(w, h) { const s = new THREE.Shape(archPts(w, h).map((p) => ne
 export function buildCastles(scene, W, quality) {
   const out = [0, 1].map((t) => buildCastle(scene, W, t, quality)); return out;
 }
-function buildCastle(scene, W, t, quality) {
-  const C = { t, gates: [], cannons: [] }, s = TEAM_SIGN[t], tc = TEAM[t], Z = (d) => toZ(t, d);
+function buildCastle(world, W, t, quality) {
+  // drawn once in the red castle's place, then turned half a circle for blue
+  const scene = new THREE.Group(); scene.rotation.y = t ? Math.PI : 0; world.add(scene);
+  const C = { t, gates: [], cannons: [] }, s = 1, tc = TEAM[t], Z = (d) => toZ(0, d), [B0, B1] = BACK, [S1, S2] = STAIRS.map((q) => q[1]);
   const S = new Geo(), P = new Geo(), I = new Geo(), E = new Geo(); // stone, painted parts, interior stone, things that glow
   const base = t === 0 ? 0xa08c7c : 0x8f939c, lite = t === 0 ? 0xbba794 : 0xaab0b8, dark = t === 0 ? 0x7d6a5e : 0x6c717c;
   const ext = (g, x0, x1, d0, d1, y0, y1, c) => { const a = Z(d0), b = Z(d1); g.ext(x0, x1, y0, y1, Math.min(a, b), Math.max(a, b), c); };
@@ -84,23 +86,26 @@ function buildCastle(scene, W, t, quality) {
 
   // ---- curtain wall
   ext(S, -32, -4, 0, 5, -0.5, WALL_Y, base); ext(S, 4, 32, 0, 5, -0.5, WALL_Y, base); ext(S, -4, 4, 0, 5, 7, WALL_Y, base);
-  ext(S, -32, -27, 5, 75, -0.5, WALL_Y, base); ext(S, 27, 32, 5, 75, -0.5, WALL_Y, base); ext(S, -32, 32, 75, 80, -0.5, WALL_Y, base);
+  ext(S, -32, -27, 5, B0, -0.5, WALL_Y, base); ext(S, 27, 32, 5, B0, -0.5, WALL_Y, base); ext(S, -32, -3.5, B0, B1, -0.5, WALL_Y, base); ext(S, 3.5, 32, B0, B1, -0.5, WALL_Y, base); ext(S, -3.5, 3.5, B0, B1, 6.5, WALL_Y, base);
   for (const x of [-12.7, 12.7]) { ext(S, x - 1, x + 1, -0.8, 0, -0.5, 6.4, base); S.box(2, 0.9, 1.1, { p: [x, 6.5, Z(-0.3)], r: [s * 0.7, 0, 0], c: lite }); }
-  for (const d of [18, 34, 50, 64]) for (const x of [-32, 32]) ext(S, Math.min(x, x * 1.03), Math.max(x, x * 1.03), d - 1, d + 1, -0.5, 6.6, base);
-  crenX(-29, 29, 0, 0.5, WALL_Y); crenX(-29, 29, 79.5, 80, WALL_Y); crenD(3, 78, -32, -31.5, WALL_Y); crenD(3, 78, 31.5, 32, WALL_Y);
-  crenX(-27, 27, 4.5, 5, WALL_Y); crenD(5, 10.3, -27.5, -27, WALL_Y); crenD(13.7, 75, -27.5, -27, WALL_Y); crenD(5, 54.3, 27, 27.5, WALL_Y); crenD(57.7, 75, 27, 27.5, WALL_Y); crenX(-27, -19, 75, 75.5, WALL_Y); crenX(19, 27, 75, 75.5, WALL_Y);
-  corbels(-28, -12, 0, WALL_Y); corbels(12, 28, 0, WALL_Y); corbelsD(4, 76, -32, -1, WALL_Y); corbelsD(4, 76, 32, 1, WALL_Y);
-  for (const x of [-25, -17, 17, 25]) slit(x, 5.6, Z(-0.03), 0); for (const d of [12, 26, 42, 57, 70]) for (const x of [-32.03, 32.03]) slit(x, 5.6, Z(d), Math.PI / 2);
+  for (const d of BUTTRESS_D) for (const x of [-32, 32]) ext(S, Math.min(x, x * 1.03), Math.max(x, x * 1.03), d - 1, d + 1, -0.5, 6.6, base);
+  crenX(-29, 29, 0, 0.5, WALL_Y); crenX(-29, -15, B1 - 0.5, B1, WALL_Y); crenX(15, 29, B1 - 0.5, B1, WALL_Y); crenD(3, B1 - 3, -32, -31.5, WALL_Y); crenD(3, B1 - 3, 31.5, 32, WALL_Y);
+  crenX(-27, 27, 4.5, 5, WALL_Y); crenX(-27, -5, B0, B0 + 0.5, WALL_Y); crenX(5, 27, B0, B0 + 0.5, WALL_Y); crenD(5, S1 - 1.7, -27.5, -27, WALL_Y); crenD(S1 + 1.7, B0, -27.5, -27, WALL_Y); crenD(5, S2 - 1.7, 27, 27.5, WALL_Y); crenD(S2 + 1.7, B0, 27, 27.5, WALL_Y);
+  corbels(-28, -12, 0, WALL_Y); corbels(12, 28, 0, WALL_Y); corbelsD(4, B1 - 4, -32, -1, WALL_Y); corbelsD(4, B1 - 4, 32, 1, WALL_Y);
+  for (const x of [-25, -17, 17, 25]) slit(x, 5.6, Z(-0.03), 0); for (const d of [10, 22, 37]) for (const x of [-32.03, 32.03]) slit(x, 5.6, Z(d), Math.PI / 2);
+  // a crow-stepped gable over the throne room gate
+  for (let i = 0; i < 5; i++) ext(S, -5 + i * 0.95, 5 - i * 0.95, B0, B0 + 0.6, WALL_Y + (i ? 1.7 + i * 0.75 : 0), WALL_Y + 2.45 + i * 0.75, i % 2 ? lite : base); P.sph(0.3, { p: [0, 15.75, Z(B0 + 0.3)], c: 0xe9b93c });
   // hoardings and ivy
-  const R = rng(5 + t * 9); for (let i = 0; i < 26; i++) { const side = i % 3, u = R(), hgt = 2.5 + R() * 5.5; const x = side === 0 ? (R() < 0.5 ? -1 : 1) * (13 + u * 13) : (side === 1 ? -32.05 : 32.05), d = side === 0 ? -0.05 : 6 + Math.floor(u * 5) * 14 + R() * 5; const n = Math.round(hgt * 3.2); for (let k = 0; k < n; k++) { const f = k / n, w = (1 - f) * 1.1 + 0.15, o = (R() - 0.5) * 2 * w, r = 0.3 - f * 0.12 + R() * 0.1; P.ico(r, 0, { p: side === 0 ? [x + o, 0.2 + f * hgt, Z(d)] : [x, 0.2 + f * hgt, Z(d + o)], r: [R() * 3, R() * 3, 0], s: side === 0 ? [1, 1, 0.5] : [0.5, 1, 1], c: [0x3c6b2c, 0x4c7e33, 0x5f9340][k % 3], c2: [0x5f9340, 0x7fa544, 0x8db24a][k % 3] }); } }
+  const R = rng(5 + t * 9); for (let i = 0; i < 26; i++) { const side = i % 3, u = R(), hgt = 2.5 + R() * 5.5; const x = side === 0 ? (R() < 0.5 ? -1 : 1) * (13 + u * 13) : (side === 1 ? -32.05 : 32.05), d = side === 0 ? -0.05 : 7 + Math.floor(u * 3) * 12 + R() * 4; const n = Math.round(hgt * 3.2); for (let k = 0; k < n; k++) { const f = k / n, w = (1 - f) * 1.1 + 0.15, o = (R() - 0.5) * 2 * w, r = 0.3 - f * 0.12 + R() * 0.1; P.ico(r, 0, { p: side === 0 ? [x + o, 0.2 + f * hgt, Z(d)] : [x, 0.2 + f * hgt, Z(d + o)], r: [R() * 3, R() * 3, 0], s: side === 0 ? [1, 1, 0.5] : [0.5, 1, 1], c: [0x3c6b2c, 0x4c7e33, 0x5f9340][k % 3], c2: [0x5f9340, 0x7fa544, 0x8db24a][k % 3] }); } }
   // steps to the front cannon towers and the keep roof
-  for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) { const a = (23.4 + i * 0.6) * sx, b = (i === 9 ? 30 : 24 + i * 0.6) * sx; ext(S, Math.min(a, b), Math.max(a, b), 0.5, 2.4, WALL_Y, WALL_Y + 0.25 * (i + 1), lite); }
-  for (let i = 0; i < 8; i++) ext(S, -2.2, 2.2, 75, 78.6 - i * 0.45, WALL_Y + 0.25 * i, WALL_Y + 0.25 * (i + 1), lite);
+  for (const sx of [-1, 1]) for (const e0 of [0.5, B1 - 2.4]) for (let i = 0; i < 10; i++) { const a = (23.4 + i * 0.6) * sx, b = (i === 9 ? 30 : 24 + i * 0.6) * sx; ext(S, Math.min(a, b), Math.max(a, b), e0, e0 + 1.9, WALL_Y, WALL_Y + 0.25 * (i + 1), lite); }
+  for (let i = 0; i < 7; i++) ext(S, -2.2, 2.2, 45.9 + i * 0.3, 48, WALL_Y + 0.25 * i, WALL_Y + 0.25 * (i + 1), lite);
   // ---- four corner towers, two gate pillars
   for (const sx of [-1, 1]) {
-    tower(34 * sx, -2, 6, 12.5); crown(34 * sx, -2, 6, 12.5, Math.atan2(3.6 * s, -sx * 5)); S.cyl(1.35, 1.6, 1.1, 14, { p: [34 * sx, 13, Z(-2)], c: dark });
+    tower(34 * sx, -2, 6, 12.5); crown(34 * sx, -2, 6, 12.5, Math.atan2(3.6 * s, -sx * 5)); S.cyl(1.35, 1.6, 1.1, 14, { p: [CANNON.x * sx, 13, Z(CANNON.d)], c: dark });
     for (const a of [-0.9, 0, 0.9]) slit(34 * sx + Math.sin(a + sx * 0.5) * 6.2, 7, Z(-2) - s * Math.cos(a + sx * 0.5) * 6.2, -s * (a + sx * 0.5) * 1);
-    tower(34 * sx, 82, 6, 16.5); crown(34 * sx, 82, 6.1, 16.5); S.cyl(4.6, 4.6, 3, 22, { p: [34 * sx, 18, Z(82)], c: base }); coneRoof(34 * sx, 82, 4.7, 19.5, 7);
+    const bd = B1 + 2; tower(34 * sx, bd, 6, 12.5); crown(34 * sx, bd, 6, 12.5, Math.atan2(-3.6, -sx * 5)); S.cyl(1.35, 1.6, 1.1, 14, { p: [CANNON.x2 * sx, 13, Z(CANNON.d2)], c: dark });
+    for (const a of [-0.8, 0, 0.8]) slit(34 * sx + Math.sin(a + sx * 0.7) * 6.2, 7, Z(bd) + Math.cos(a + sx * 0.7) * 6.2, a + sx * 0.7); C.flags.push([34 * sx + sx * 5, 16.2, Z(bd + 2.4), 1.7]); P.cyl(0.05, 0.07, 4, 5, { p: [34 * sx + sx * 5, 14.6, Z(bd + 2.4)], c: 0x3a3036 });
     tower(8 * sx, -1, 3.5, 14, { flare: 1.08 }); crown(8 * sx, -1, 3.55, 14); for (const y of [5, 10]) slit(8 * sx, y, Z(-1) - s * 3.62, 0);
     // great banners down the gate pillars
     const bx = 8 * sx, bz = Z(-1) - s * 3.75; P.box(2.3, 0.16, 0.2, { p: [bx, 9.0 + 2.6, bz], c: 0x5a3e30 });
@@ -112,7 +117,7 @@ function buildCastle(scene, W, t, quality) {
   for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; S.box(0.75, 0.95, 0.5, { p: [Math.cos(a) * 4.05, 5.0 + Math.sin(a) * 2.5, Z(-0.12)], r: [0, 0, a - Math.PI / 2], c: i % 2 ? lite : dark }); } ext(S, -4.4, -3.7, -0.35, 0.1, 0, 5.2, lite); ext(S, 3.7, 4.4, -0.35, 0.1, 0, 5.2, lite);
   shieldDecor(P, 0, 9.0, Z(-0.25), s, tc, 1.15);
   // ---- spiral stair towers
-  for (const [x, d, side] of [[-23, 12, -1], [23, 56, 1]]) {
+  for (const [x, d, side] of STAIRS) {
     const z = Z(d), a0 = Math.atan2(0, -side), n = 28, H = 14; // wall as panels so the two doorways stay open
     for (let i = 0; i < n; i++) {
       const a = (i + 0.5) / n * Math.PI * 2, L = 2 * Math.PI * 4.2 / n * 1.03, near = (b, h) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < h; const o = { r: [0, -a + Math.PI / 2, 0], c: base }, px = x + Math.cos(a) * 3.9, pz = z + Math.sin(a) * 3.9;
@@ -125,12 +130,12 @@ function buildCastle(scene, W, t, quality) {
     P.box(0.16, 0.16, 2.4, { p: [x - side * 4.35, 3.35, z], c: 0x5a3e30 });
   }
   // ---- the keep
-  ext(S, -15, -13.5, 48, 75, -0.5, 12, base); ext(S, 13.5, 15, 48, 75, -0.5, 12, base); ext(S, -13.5, -3.5, 48, 49.5, -0.5, 12, base); ext(S, 3.5, 13.5, 48, 49.5, -0.5, 12, base); ext(S, -3.5, 3.5, 48, 49.5, 6.5, 12, base); ext(S, -13.5, 13.5, 73.5, 75, -0.5, 12, base); ext(S, -13.5, 13.5, 49.5, 73.5, 11.2, 12, dark);
-  crenX(-15, 15, 48, 48.5, 12); crenD(48.5, 69.5, -15, -14.5, 12); crenD(48.5, 69.5, 14.5, 15, 12); crenX(-11, -2.2, 74.5, 75, 12); crenX(2.2, 11, 74.5, 75, 12); corbels(-14.6, 14.6, 48, 12); corbelsD(48.5, 69, -15, -1, 12); corbelsD(48.5, 69, 15, 1, 12);
-  for (const sx of [-1, 1]) { tower(15 * sx, 73, 4, 18); crown(15 * sx, 73, 4.1, 18); coneRoof(15 * sx, 73, 2.9, 18.6, 6); slit(15 * sx, 13.5, Z(73) - s * 4.1, 0); ext(S, 14 * sx - 1.3, 14 * sx + 1.3, 47.2, 48, -0.5, 10.5, base); S.cyl(1.2, 1.4, 1, 12, { p: [11.5 * sx, 12.45, Z(51.5)], c: dark }); }
-  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; S.box(0.8, 0.9, 0.5, { p: [Math.cos(a) * 3.55, 4.4 + Math.sin(a) * 2.35, Z(47.85)], r: [0, 0, a - Math.PI / 2], c: i % 2 ? lite : dark }); }
-  ext(S, -5.2, 5.2, 46.3, 48, -0.5, 0.06, lite);
-  for (const sx of [-1, 1]) C.drapes.push([10.6 * sx, 10.6, Z(47.88), 1.9, 6.6]);
+  ext(S, -15, -13.5, B1, 75, -0.5, 12, base); ext(S, 13.5, 15, B1, 75, -0.5, 12, base); ext(S, -15, 15, 48, B1, WALL_Y, 12, base); ext(S, -13.5, 13.5, 73.5, 75, -0.5, 12, base); ext(S, -13.5, 13.5, B1, 73.5, 11.2, 12, dark);
+  crenX(-15, -2.2, 48, 48.5, 12); crenX(2.2, 15, 48, 48.5, 12); crenD(48.5, 69.5, -15, -14.5, 12); crenD(48.5, 69.5, 14.5, 15, 12); crenX(-11, 11, 74.5, 75, 12); corbelsD(51, 69, -15, -1, 12); corbelsD(51, 69, 15, 1, 12);
+  for (const sx of [-1, 1]) { tower(15 * sx, 73, 4, 18); crown(15 * sx, 73, 4.1, 18); coneRoof(15 * sx, 73, 2.9, 18.6, 6); slit(15 * sx, 13.5, Z(73) - s * 4.1, 0); for (const d of [55.2, 62]) ext(S, Math.min(15 * sx, 16.3 * sx), Math.max(15 * sx, 16.3 * sx), d - 0.6, d + 0.6, -0.5, 10, base); }
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; S.box(0.8, 0.9, 0.5, { p: [Math.cos(a) * 3.55, 4.4 + Math.sin(a) * 2.35, Z(B0 - 0.15)], r: [0, 0, a - Math.PI / 2], c: i % 2 ? lite : dark }); }
+  ext(S, -5.2, 5.2, B0 - 1.7, B0, -0.5, 0.06, lite); ext(I, -3.5, 3.5, B0, B1, -0.3, 0.04, 0x8f8478); ext(P, -2.1, 2.1, B0, 49.2, 0.04, 0.09, tc.main);
+  for (const sx of [-1, 1]) C.drapes.push([10.6 * sx, 9.6, Z(B0 - 0.12), 1.9, 6.4]);
   // ---- throne hall interior
   const ic = 0xb9ab9a, il = 0xd8ccb8; ext(I, -13.5, 13.5, 49.5, 73.5, -0.3, 0.03, 0x8f8478);
   for (let i = 0; i < 9; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) ext(I, -13.5 + i * 3, -10.5 + i * 3, 49.5 + j * 3, 52.5 + j * 3, 0.0, 0.05, 0xc9bda6);
@@ -146,8 +151,8 @@ function buildCastle(scene, W, t, quality) {
   const ds = [51.9, 58.5, 65.5, 71.5]; for (const sx of [-1, 1]) ds.forEach((d, i) => { const n = names[sx < 0 ? 0 : 1][i]; win(n, i === 3 || !i ? 2.7 : 3.7, 7.6, 13.44 * sx, 1.7, Z(d), -sx * Math.PI / 2); if (i < 3) win(n, i ? 3.7 : 2.7, 7.6, 15.06 * sx, 1.7, Z(d), sx * Math.PI / 2, false); if (quality) shaft(13.2 * sx, Z(d), sx, n, i === 0 ? 2.5 : 3.5); });
   const back = s > 0 ? Math.PI : 0; for (const [x, n, w] of [[-11, 'thistle', 2.6], [-7.6, t ? 'stag' : 'nessie', 2.9], [7.6, t ? 'unicorn' : 'lady', 2.9], [11, 'cross', 2.6]]) win(n, w, 8, x, 1.9, Z(73.42), back);
   const rose = (n, r, x, y, z, ry, g2) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), glassMat(n, true)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); g2.torus(r + 0.1, 0.22, { p: [x, y, z], r: [0, ry, 0], c: il }, 6.2832, 7, 30); };
-  rose(t ? 'rose2' : 'rose1', 3.3, 0, 7.5, Z(73.4), back, I); rose(t ? 'rose1' : 'rose2', 1.95, 0, 9.1, Z(49.58), back + Math.PI, I); rose(t ? 'rose1' : 'rose2', 1.8, 0, 9.35, Z(47.94), back, S);
-  for (const sx of [-1, 1]) { win(sx < 0 ? 'thistle' : 'cross', 2.6, 6.8, 8.6 * sx, 2.2, Z(49.56), back + Math.PI); win(sx < 0 ? 'thistle' : 'cross', 2.2, 6, 6.6 * sx, 3, Z(47.94), back, false); }
+  rose(t ? 'rose2' : 'rose1', 3.3, 0, 7.5, Z(73.4), back, I); rose(t ? 'rose1' : 'rose2', 1.95, 0, 9.1, Z(49.58), back + Math.PI, I); rose(t ? 'rose1' : 'rose2', 1.8, 0, 9.0, Z(B0 - 0.06), back, S);
+  for (const sx of [-1, 1]) { win(sx < 0 ? 'thistle' : 'cross', 2.6, 6.8, 8.6 * sx, 2.2, Z(49.56), back + Math.PI); win(sx < 0 ? 'thistle' : 'cross', 2.2, 6, 6.6 * sx, 3, Z(B0 - 0.06), back, false); }
   for (const d of [58.5, 65.5]) { const m = new THREE.Mesh(new THREE.CircleGeometry(2.3, 36), glassMat(d < 60 ? 'rose2' : 'rose1', true)); m.position.set(0, 11.15, Z(d)); m.rotation.x = Math.PI / 2; scene.add(m); I.torus(2.4, 0.2, { p: [0, 11.15, Z(d)], r: [Math.PI / 2, 0, 0], c: 0xe9b93c }, 6.2832, 6, 28); }
   // a painted night sky between the ribs
   ext(E, -13.45, 13.45, 49.55, 73.45, 11.12, 11.2, 0x1d2f86); for (let i = 0; i < 150; i++) { const a = R() * 26 - 13, d = 50 + R() * 23; E.ico(0.07 + R() * 0.1, 0, { p: [a, 11.1, Z(d)], s: [1, 0.3, 1], c: 0xffdc74 }); }
@@ -168,13 +173,13 @@ function buildCastle(scene, W, t, quality) {
     ext(S, -17.2, -13.6, 29.2, 32.2, 0, 1.0, dark); ext(S, -19.6, -17.4, 28.8, 32.6, 0, 3.2, base); S.cyl(0.8, 1.6, 2.8, 4, { p: [-18.5, 4.4, Z(30.7)], r: [0, Math.PI / 4, 0], c: base }); S.cyl(0.75, 0.75, 3, 8, { p: [-18.5, 6.8, Z(30.7)], c: dark }); P.cyl(1.0, 1.0, 0.12, 10, { p: [-15.3, 1.02, Z(30.7)], c: 0x2a2228 }); for (let i = 0; i < 12; i++) E.ico(0.2, 0, { p: [-15.3 + Math.cos(i * 2.4) * 0.6, 1.1, Z(30.7) + Math.sin(i * 2.4) * 0.6], c: i % 3 ? 0xff7a24 : 0xffd04a });
     for (const [x, d] of [[-12.2, 29], [-12.2, 33.2], [-17, 33.2]]) P.cyl(0.12, 0.14, 4.4, 6, { p: [x, 2.2, Z(d)], c: oak }); for (let i = 0; i < 6; i++) P.box(6.3, 0.13, 1.05, { p: [-14.4, 4.45 + i * 0.02, Z(28.6 + i * 0.92)], r: [s * -0.1, 0, 0], c: i % 2 ? shade(tc.roof, 0.8) : tc.roof });
     P.cyl(0.35, 0.42, 0.6, 8, { p: [-12.3, 0.3, Z(30.9)], c: oak }); P.box(0.95, 0.28, 0.42, { p: [-12.3, 0.78, Z(30.9)], c: 0x4d5260 }); P.cone(0.2, 0.5, 6, { p: [-11.65, 0.8, Z(30.9)], r: [0, 0, -Math.PI / 2], c: 0x4d5260 }); P.cyl(0.55, 0.5, 0.8, 10, { p: [-11.4, 0.4, Z(32.8)], c: o2 }); P.cyl(0.48, 0.48, 0.05, 10, { p: [-11.4, 0.78, Z(32.8)], c: 0x4fb4d8 });
-    S.torus(2.75, 0.14, { p: [points[t].forge.x, 0.06, points[t].forge.z], r: [Math.PI / 2, 0, 0], c: 0xd9a62e }, 6.2832, 5, 30); 
+    S.torus(2.75, 0.14, { p: [-13.2, 0.06, Z(27.6)], r: [Math.PI / 2, 0, 0], c: 0xd9a62e }, 6.2832, 5, 30); 
     // well
     S.cyl(1.4, 1.5, 1.0, 14, { p: [13, 0.5, Z(10.5)], c: lite }); P.cyl(1.05, 1.05, 0.04, 14, { p: [13, 1.0, Z(10.5)], c: 0x123a4c }); for (const a of [-1.15, 1.15]) P.cyl(0.09, 0.09, 2.6, 5, { p: [13 + a, 1.9, Z(10.5)], c: oak }); P.cyl(0.08, 0.08, 2.4, 5, { p: [13, 2.7, Z(10.5)], r: [0, 0, Math.PI / 2], c: o2 }); for (const a of [-1, 1]) P.box(2.9, 0.1, 1.3, { p: [13, 3.35, Z(10.5) + a * 0.5], r: [a * 0.65, 0, 0], c: tc.roof });
     // training dummies, hay, weapon rack, cart
     for (const [x, d] of [[-9, 14], [-6.5, 12]]) { P.cyl(0.07, 0.07, 1.8, 5, { p: [x - 14, 0, Z(d + 12)], c: oak, s: 0.01 }); } for (const [x, d, r] of [[20, 14, 0.3], [21.2, 15.5, 1.1], [20.5, 14.8, 0.6]]) P.box(1.5, 0.95, 1.0, { p: [x + 2, x === 20.5 ? 1.4 : 0.48, Z(d)], r: [0, r, 0], c: 0xd9b44a, c2: 0xf0d678 });
     P.box(3.4, 0.12, 0.12, { p: [-22, 1.4, Z(24)], r: [0, Math.PI / 2, 0], c: oak }); for (let i = 0; i < 5; i++) P.cyl(0.045, 0.045, 2.4, 5, { p: [-22.1, 1.2, Z(22.7 + i * 0.65)], r: [0, 0, 0.14], c: 0xb08a5a }), P.cone(0.1, 0.35, 5, { p: [-22.28, 2.5, Z(22.7 + i * 0.65)], r: [0, 0, 0.14], c: 0xd5dde6 });
-    for (const [x, d] of [[-8, 44], [8, 44], [-6, 8], [6, 8]]) { P.cyl(0.07, 0.1, 1.7, 6, { p: [x, 0.85, Z(d)], c: 0x2a2630 }); P.cyl(0.42, 0.2, 0.4, 8, { p: [x, 1.8, Z(d)], c: 0x2a2630 }); E.ico(0.3, 1, { p: [x, 2.15, Z(d)], s: [1, 1.4, 1], c: 0xff8a2c, c2: 0xffe680 }); C.torch.push([x, 2.4, Z(d)]); } }
+    for (const [x, d] of [[-8, 42.6], [8, 42.6], [-6, 8], [6, 8]]) { P.cyl(0.07, 0.1, 1.7, 6, { p: [x, 0.85, Z(d)], c: 0x2a2630 }); P.cyl(0.42, 0.2, 0.4, 8, { p: [x, 1.8, Z(d)], c: 0x2a2630 }); E.ico(0.3, 1, { p: [x, 2.15, Z(d)], s: [1, 1.4, 1], c: 0xff8a2c, c2: 0xffe680 }); C.torch.push([x, 2.4, Z(d)]); } }
   // ---- bridge
   ext(S, -4.4, 4.4, -21.2, -8.8, -0.5, 0.12, lite); for (const x of [-4.6, 4.1]) ext(S, x, x + 0.5, -20.6, -9.6, 0, 1.0, base); for (const x of [-4.35, 4.35]) for (const d of [-20.7, -9.5]) { S.box(0.9, 1.7, 0.9, { p: [x, 0.8, Z(d)], c: lite }); S.sph(0.34, { p: [x, 1.9, Z(d)], c: lite }, 9, 7); } for (const d of [-12.4, -17.6]) { S.box(9.4, 3, 0.9, { p: [0, -1.7, Z(d)], c: dark }); for (const x of [-4.7, 4.7]) S.cone(0.6, 1.4, 4, { p: [x, -0.9, Z(d)], c: dark }); }
 
@@ -190,13 +195,14 @@ function buildCastle(scene, W, t, quality) {
     if (k) { for (const x of [-1.75, 1.75]) for (const z of [-0.3, 0.3]) { g.torus(0.8, 0.1, { p: [x, h * 0.72, z], c: 0xf0bd3e }); g.torus(0.42, 0.08, { p: [x, h * 0.72, z], c: 0xf0bd3e }); g.ico(0.22, 0, { p: [x, h * 0.72, z], c: tc.light }); } }
     else { for (let i = 0; i < 7; i++) g.box(0.2, h, 0.2, { p: [-3.4 + i * 1.13, h / 2, -s * 0.75], c: 0x34333f }); for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * 1.35, -s * 0.75], c: 0x34333f }); for (let i = 0; i < 7; i++) g.cone(0.15, 0.4, 4, { p: [-3.4 + i * 1.13, 0.1, -s * 0.75], r: [Math.PI, 0, 0], c: 0x34333f }); }
     for (const x of [-0.6, 0.6]) g.torus(0.28, 0.06, { p: [x, 2.4, -s * 0.42], c: k ? 0xffe08a : 0x9a9aa8 });
-    const m = inked(g.build(), toon({ flash: true }), 1); m.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(m); C.gates.push({ mesh: m, z: m.position.z, shake: 0 });
+    const m = inked(g.build(), toon({ flash: true }), 1); m.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(m); C.gates.push({ mesh: m, lz: m.position.z, z: m.position.z * TEAM_SIGN[t], shake: 0 });
   }
   // ---- cannons
-  for (let i = 0; i < 4; i++) { const p = points[t].cannons[i], c = cannonMesh(tc, i < 2 ? 1.25 : 1); c.root.position.set(p.x, p.y - 0.05, p.z); c.root.rotation.y = s > 0 ? 0 : Math.PI; c.yaw = c.want = c.root.rotation.y; scene.add(c.root); C.cannons.push(c); }
+  for (let i = 0; i < 4; i++) { const p = points[t].cannons[i], c = cannonMesh(tc, 1.25); c.root.position.set(p.x, p.y - 0.05, p.z); c.root.rotation.y = t ? Math.PI : 0; c.yaw = c.want = c.root.rotation.y; world.add(c.root); C.cannons.push(c); }
   // ---- cloth: flags and drapes wave in the vertex shader
   const cloth = (w, h, sx, tex, hang) => { const g = new THREE.PlaneGeometry(w, h, 10, 8); g.translate(hang ? 0 : w / 2, hang ? -h / 2 : 0, 0); const m = new THREE.MeshToonMaterial({ map: tex, side: THREE.DoubleSide, gradientMap: pm.gradientMap }); m.onBeforeCompile = (q) => { q.uniforms.uT = uTime; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 o0=(modelMatrix*vec4(0.,0.,0.,1.)).xyz; float k=${hang ? '-position.y/' + h.toFixed(1) : 'position.x/' + w.toFixed(1)}; transformed.z+=sin(${hang ? 'position.y*1.6+position.x*.8' : 'position.x*4.2'}-uT*${hang ? '1.8' : '6.'}+o0.x)*k*${hang ? '.16' : '.22'};${hang ? '' : 'transformed.y-=k*k*.18;'}`); }; m.customProgramCacheKey = () => 'cloth' + w + hang; return new THREE.Mesh(g, m); };
   const ft = bannerTex(t, false), dt2 = bannerTex(t, true); for (const [x, y, z, w] of C.flags) { const f = cloth(w, w * 0.6, 1, ft, false); f.position.set(x, y, z); f.rotation.y = -0.5; scene.add(f); } for (const [x, y, z, w, h] of C.drapes) { const f = cloth(w, h, 1, dt2, true); f.position.set(x, y, z); if (s > 0) f.rotation.y = Math.PI; f.castShadow = true; scene.add(f); }
+  const turn = TEAM_SIGN[t]; C.torch = C.torch.map((q) => [q[0] * turn, q[1], q[2] * turn]); C.thronePos = new THREE.Vector3(0, 0.9, Z(70.3) * turn); // world positions for effects
   return C;
 
   function shaft(x, z, sx, name, w) {

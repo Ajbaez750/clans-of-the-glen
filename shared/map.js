@@ -38,73 +38,79 @@ export const WATER_LOCH = -1.1, WATER_MOAT = -0.9;
 // ---------- static colliders ----------
 // box {x0,x1,y0,y1,z0,z1}; cyl {cyl,x,z,r,y0,y1}; ring {ring,x,z,r0,r1,y0,y1,doors}; helix {helix,...}
 export const STAIR_R = 3.6, STAIR_TURNS = 1.5;
-export const BUTTRESS_D = [18, 34, 50, 64];
+// the back curtain wall; the throne room stands behind it
+export const BACK = [44.5, 49.5];
+// [x, d, side]: the side of the courtyard wall each spiral stair opens on to
+export const STAIRS = [[-23, 12, -1], [23, 37.5, 1]];
+// cannon mounts: the front pair at the leading edge of their towers, the back pair at the courtyard edge
+export const CANNON = { x: 33, d: -5.3, x2: 33.7, d2: 48.6 };
+export const BUTTRESS_D = [15, 30];
 export const castles = [null, null];
 export const midStatics = [];
 export const points = [null, null];
 
 function buildCastle(t) {
+  // The plan is drawn once and turned half a circle for the other team, so "left" means the same to both.
   const s = TEAM_SIGN[t], list = [];
   const box = (x0, x1, d0, d1, y0, y1, tag) => {
     const a = toZ(t, d0), b = toZ(t, d1);
-    list.push({ x0, x1, z0: Math.min(a, b), z1: Math.max(a, b), y0, y1, tag });
+    list.push({ x0: Math.min(x0 * s, x1 * s), x1: Math.max(x0 * s, x1 * s), z0: Math.min(a, b), z1: Math.max(a, b), y0, y1, tag });
   };
-  const cyl = (x, d, r, y0, y1, tag) => list.push({ cyl: 1, x, z: toZ(t, d), r, y0, y1, tag });
-  const ang = (dx, dd) => Math.atan2(dd * s, dx);
+  const cyl = (x, d, r, y0, y1, tag) => list.push({ cyl: 1, x: x * s, z: toZ(t, d), r, y0, y1, tag });
+  const ang = (dx, dd) => Math.atan2(dd * s, dx * s);
   const ring = (x, d, r0, r1, y0, y1, doors, tag) =>
-    list.push({ ring: 1, x, z: toZ(t, d), r0, r1, y0, y1, tag, doors: doors.map(o => ({ a: ang(o.dx, o.dd), half: o.half, y0: o.y0, y1: o.y1 })) });
+    list.push({ ring: 1, x: x * s, z: toZ(t, d), r0, r1, y0, y1, tag, doors: doors.map(o => ({ a: ang(o.dx, o.dd), half: o.half, y0: o.y0, y1: o.y1 })) });
+  const B0 = BACK[0], B1 = BACK[1];
 
-  // outer walls
+  // curtain wall round a square courtyard
   box(-32, -4, 0, 5, 0, WALL_Y, 'wall'); box(4, 32, 0, 5, 0, WALL_Y, 'wall');
   box(-4, 4, 0, 5, 7, WALL_Y, 'wall');
-  box(-32, -27, 5, 75, 0, WALL_Y, 'wall'); box(27, 32, 5, 75, 0, WALL_Y, 'wall');
-  box(-32, 32, 75, 80, 0, WALL_Y, 'wall');
+  box(-32, -27, 5, B0, 0, WALL_Y, 'wall'); box(27, 32, 5, B0, 0, WALL_Y, 'wall');
+  box(-32, -3.5, B0, B1, 0, WALL_Y, 'wall'); box(3.5, 32, B0, B1, 0, WALL_Y, 'wall');
+  box(-3.5, 3.5, B0, B1, 6.5, WALL_Y, 'wall');
   // buttresses
   for (const x of [-12.7, 12.7]) box(x - 1, x + 1, -0.8, 0, 0, 6.9, 'buttress');
   for (const d of BUTTRESS_D) { box(-32.96, -32, d - 1, d + 1, 0, 6.6, 'buttress'); box(32, 32.96, d - 1, d + 1, 0, 6.6, 'buttress'); }
   // parapets
-  const p1 = WALL_Y + 1.1;
-  box(-29, 29, 0, 0.5, WALL_Y, p1, 'par'); box(-29, 29, 79.5, 80, WALL_Y, p1, 'par');
-  box(-32, -31.5, 2, 78, WALL_Y, p1, 'par'); box(31.5, 32, 2, 78, WALL_Y, p1, 'par');
-  box(-27, 27, 4.5, 5, WALL_Y, p1, 'par');
-  box(-27.5, -27, 5, 10.3, WALL_Y, p1, 'par'); box(-27.5, -27, 13.7, 75, WALL_Y, p1, 'par');
-  box(27, 27.5, 5, 54.3, WALL_Y, p1, 'par'); box(27, 27.5, 57.7, 75, WALL_Y, p1, 'par');
-  box(-27, -19, 75, 75.5, WALL_Y, p1, 'par'); box(19, 27, 75, 75.5, WALL_Y, p1, 'par');
-  // corner towers: the front pair carry cannons, reached by steps off the wall walk
-  for (const sx of [-1, 1]) {
-    cyl(34 * sx, -2, 6, 0, 12.5, 'tower');
-    ring(34 * sx, -2, 5.4, 6, 12.5, 13.6, [{ dx: -sx * 5, dd: 3.6, half: 0.3, y0: 12.4, y1: 15 }], 'towerpar');
+  const p1 = WALL_Y + 1.1, S1 = STAIRS[0][1], S2 = STAIRS[1][1];
+  box(-29, 29, 0, 0.5, WALL_Y, p1, 'par'); box(-29, -15, B1 - 0.5, B1, WALL_Y, p1, 'par'); box(15, 29, B1 - 0.5, B1, WALL_Y, p1, 'par');
+  box(-32, -31.5, 2, B1 - 2, WALL_Y, p1, 'par'); box(31.5, 32, 2, B1 - 2, WALL_Y, p1, 'par');
+  box(-27, 27, 4.5, 5, WALL_Y, p1, 'par'); box(-27, 27, B0, B0 + 0.5, WALL_Y, p1, 'par');
+  box(-5, 5, B0, B0 + 0.5, p1, 13, 'gable');
+  box(-27.5, -27, 5, S1 - 1.7, WALL_Y, p1, 'par'); box(-27.5, -27, S1 + 1.7, B0, WALL_Y, p1, 'par');
+  box(27, 27.5, 5, S2 - 1.7, WALL_Y, p1, 'par'); box(27, 27.5, S2 + 1.7, B0, WALL_Y, p1, 'par');
+  // a round tower with a cannon on every corner, each reached by steps off the wall walk
+  for (const sx of [-1, 1]) for (const back of [0, 1]) {
+    const d = back ? B1 + 2 : -2, dd = back ? -3.6 : 3.6;
+    cyl(34 * sx, d, 6, 0, 12.5, 'tower');
+    ring(34 * sx, d, 5.4, 6, 12.5, 13.6, [{ dx: -sx * 5, dd, half: 0.3, y0: 12.4, y1: 15 }], 'towerpar');
+    const e0 = back ? B1 - 2.4 : 0.5;
     for (let i = 0; i < 10; i++) {
       const a = 23.4 + i * 0.6, b = i === 9 ? 30 : a + 0.6;
-      box(Math.min(a * sx, b * sx), Math.max(a * sx, b * sx), 0.5, 2.4, WALL_Y, WALL_Y + 0.25 * (i + 1), 'step');
+      box(a * sx, b * sx, e0, e0 + 1.9, WALL_Y, WALL_Y + 0.25 * (i + 1), 'step');
     }
-    cyl(34 * sx, 82, 6, 0, 19, 'backtower');
-    cyl(8 * sx, -1, 3.5, 0, 14, 'pillar');
-    cyl(34 * sx, -2, 1.5, 12.5, 13.5, 'cannonbase');
+    cyl((back ? CANNON.x2 : CANNON.x) * sx, back ? CANNON.d2 : CANNON.d, 1.5, 12.5, 13.5, 'cannonbase');
   }
-  // spiral stair towers, one to the front wall and one to the back
-  for (const [x, d, side] of [[-23, 12, -1], [23, 56, 1]]) {
-    const z = toZ(t, d);
-    const a0 = ang(-side, 0);
+  for (const sx of [-1, 1]) cyl(8 * sx, -1, 3.5, 0, 14, 'pillar');
+  // spiral stair towers: front left and back right
+  for (const [x, d, side] of STAIRS) {
     ring(x, d, STAIR_R, 4.2, 0, 14, [
       { dx: -side, dd: 0, half: 0.4, y0: 0, y1: 3.3 },
       { dx: side, dd: 0, half: 0.42, y0: 9.4, y1: 13.2 }], 'stair');
     cyl(x, d, 0.55, 0, 14, 'newel');
-    list.push({ helix: 1, x, z, r0: 0.5, r1: 4.25, a0, dir: s, pitch: WALL_Y / STAIR_TURNS, total: STAIR_TURNS * Math.PI * 2, y0: 0, tag: 'helix' });
+    list.push({ helix: 1, x: x * s, z: toZ(t, d), r0: 0.5, r1: 4.25, a0: ang(-side, 0), dir: 1, pitch: WALL_Y / STAIR_TURNS, total: STAIR_TURNS * Math.PI * 2, y0: 0, tag: 'helix' });
   }
-  // keep (throne hall)
-  box(-15, -13.5, 48, 75, 0, 12, 'keep'); box(13.5, 15, 48, 75, 0, 12, 'keep');
-  box(-13.5, -3.5, 48, 49.5, 0, 12, 'keep'); box(3.5, 13.5, 48, 49.5, 0, 12, 'keep');
-  box(-3.5, 3.5, 48, 49.5, 6.5, 12, 'keep');
+  // throne room, built out behind the back wall
+  box(-15, -13.5, B1, 75, 0, 12, 'keep'); box(13.5, 15, B1, 75, 0, 12, 'keep');
+  box(-15, 15, 48, B1, WALL_Y, 12, 'keep');
   box(-13.5, 13.5, 73.5, 75, 0, 12, 'keep');
-  box(-13.5, 13.5, 49.5, 73.5, 11.2, 12, 'roof');
+  box(-13.5, 13.5, B1, 73.5, 11.2, 12, 'roof');
   const k1 = 13.1;
-  box(-15, 15, 48, 48.5, 12, k1, 'par'); box(-15, -14.5, 48.5, 75, 12, k1, 'par'); box(14.5, 15, 48.5, 75, 12, k1, 'par');
-  box(-11, -2.2, 74.5, 75, 12, k1, 'par'); box(2.2, 11, 74.5, 75, 12, k1, 'par');
-  for (let i = 0; i < 8; i++) box(-2.2, 2.2, 75, 78.6 - i * 0.45, WALL_Y + 0.25 * i, WALL_Y + 0.25 * (i + 1), 'step');
+  box(-15, -2.2, 48, 48.5, 12, k1, 'par'); box(2.2, 15, 48, 48.5, 12, k1, 'par'); box(-15, -14.5, 48.5, 75, 12, k1, 'par'); box(14.5, 15, 48.5, 75, 12, k1, 'par');
+  box(-11, 11, 74.5, 75, 12, k1, 'par');
+  for (let i = 0; i < 7; i++) box(-2.2, 2.2, 45.9 + i * 0.3, 48, WALL_Y + 0.25 * i, WALL_Y + 0.25 * (i + 1), 'step');
   for (const sx of [-1, 1]) {
     cyl(15 * sx, 73, 4, 0, 18, 'keeptower');
-    cyl(11.5 * sx, 51.5, 1.3, 12, 12.9, 'cannonbase');
     for (const d of [55, 62, 69]) cyl(8.2 * sx, d, 0.6, 0, 11.2, 'column');
   }
   // throne dais
@@ -118,16 +124,15 @@ function buildCastle(t) {
   box(-4.6, -4.1, -20.6, -9.6, 0, 1.0, 'bridgewall'); box(4.1, 4.6, -20.6, -9.6, 0, 1.0, 'bridgewall');
 
   castles[t] = list;
+  const at = (x, d, y) => (y === undefined ? { x: x * s, z: toZ(t, d) } : { x: x * s, y, z: toZ(t, d) });
   points[t] = {
-    merchant: { x: 14.5, z: toZ(t, 28), }, shop: { x: 14.5, z: toZ(t, 23) },
-    forge: { x: -13.2, z: toZ(t, 27.6) },
-    spawn: { x: 0, z: toZ(t, 36) },
+    merchant: at(14.5, 28), shop: at(14.5, 23), forge: at(-13.2, 27.6), spawn: at(0, 34),
     gates: [{ x0: -4, x1: 4, z0: Math.min(toZ(t, 1.6), toZ(t, 2.8)), z1: Math.max(toZ(t, 1.6), toZ(t, 2.8)), y0: 0, y1: 7, x: 0, z: toZ(t, 1.6), team: t, gate: 0 },
             { x0: -3.5, x1: 3.5, z0: Math.min(toZ(t, 48.3), toZ(t, 49.2)), z1: Math.max(toZ(t, 48.3), toZ(t, 49.2)), y0: 0, y1: 6.5, x: 0, z: toZ(t, 48.3), team: t, gate: 1 }],
     throne: { x: 0, y: 0.9, z: toZ(t, 70.3) },
-    cannons: [{ x: -34, y: 13.5, z: toZ(t, -2) }, { x: 34, y: 13.5, z: toZ(t, -2) },
-              { x: -11.5, y: 12.9, z: toZ(t, 51.5) }, { x: 11.5, y: 12.9, z: toZ(t, 51.5) }],
-    pillars: [{ x: -8, y: 14, z: toZ(t, -1) }, { x: 8, y: 14, z: toZ(t, -1) }],
+    // 0 front left, 1 front right, 2 back left, 3 back right, as the defenders see it
+    cannons: [at(-CANNON.x, CANNON.d, 13.5), at(CANNON.x, CANNON.d, 13.5), at(-CANNON.x2, CANNON.d2, 13.5), at(CANNON.x2, CANNON.d2, 13.5)],
+    pillars: [at(-8, -1, 14), at(8, -1, 14)],
   };
 }
 buildCastle(0); buildCastle(1);
@@ -169,7 +174,6 @@ export function clampWorld(e) {
 /** Which enclosed area is a point in? 0 = open field, 1/2 = red/blue courtyard, 3/4 = red/blue throne hall. */
 export function zoneOf(x, z) {
   const t = z > 0 ? 0 : 1, d = toD(t, z);
-  if (d < 2.2 || d > 78 || Math.abs(x) > 29) return 0;
-  if (d > 48.8 && d < 74 && Math.abs(x) < 14) return 3 + t;
-  return 1 + t;
+  if (d > 48.8) return d < 74 && Math.abs(x) < 14 ? 3 + t : 0;
+  return d < 2.2 || Math.abs(x) > 29 ? 0 : 1 + t;
 }

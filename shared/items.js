@@ -1,3 +1,5 @@
+/** Cannon health. Pickaxe tiers take 60, 48, 39 and 30 hits; no pickaxe may ever need fewer than 30. */
+export const CANNON_HP = 6000, MIN_PICK_HITS = 30;
 // Currencies: fe = iron, au = gold (both personal, from the forge);
 // pe = Kelpie Pearls, ru = Cailleach Runes (shared by the team, from the isles).
 export const CUR = {
@@ -26,14 +28,14 @@ export const RANGED = [
   null,
   { id: 'bow', name: 'Hunting Bow', dmg: 24, cd: 0.95, speed: 46, ammo: 12, cost: { au: 10 }, desc: 'Comes with 12 arrows.' },
   { id: 'longbow', name: 'Longbow', dmg: 40, cd: 1.15, speed: 60, ammo: 12, cost: { au: 26 }, desc: 'Flatter and deadlier. 12 arrows.' },
-  { id: 'ballista', name: 'Hand Ballista', dmg: 45, cannon: 135, cd: 2.6, speed: 55, ammo: 2, cost: { au: 48 }, desc: 'Built to crack cannon turrets. Comes with 2 bolts.' },
+  { id: 'ballista', name: 'Hand Ballista', dmg: 45, cannon: 340, cd: 2.6, speed: 55, ammo: 2, cost: { au: 48 }, desc: 'Built to crack cannon turrets. Comes with 2 bolts.' },
 ];
 export const PICKS = [
   null,
-  { id: 'pick1', name: 'Iron Pickaxe', gate: 48, cannon: 62, cost: { fe: 60 }, desc: 'Breaks gates and cannons. Yours for good, even after death.' },
-  { id: 'pick2', name: 'Steel Pickaxe', gate: 72, cannon: 92, cost: { au: 22 }, desc: 'Permanent. +50% breaking power.' },
-  { id: 'pick3', name: 'Pearl-tempered Pickaxe', gate: 105, cannon: 135, cost: { pe: 8 }, desc: 'Permanent. More than double power.' },
-  { id: 'pick4', name: 'Rune-forged Pickaxe', gate: 150, cannon: 190, cost: { ru: 8 }, desc: 'Permanent. Triple power.' },
+  { id: 'pick1', name: 'Iron Pickaxe', gate: 48, cannon: 100, cost: { fe: 60 }, desc: 'Breaks gates and cannons. Yours for good, even after death.' },
+  { id: 'pick2', name: 'Steel Pickaxe', gate: 72, cannon: 125, cost: { au: 22 }, desc: 'Permanent. +50% against gates, +25% against cannons.' },
+  { id: 'pick3', name: 'Pearl-tempered Pickaxe', gate: 105, cannon: 155, cost: { pe: 8 }, desc: 'Permanent. Double against gates, +55% against cannons.' },
+  { id: 'pick4', name: 'Rune-forged Pickaxe', gate: 150, cannon: 200, cost: { ru: 8 }, desc: 'Permanent. Triple against gates, double against cannons.' },
 ];
 export const CONSUM = {
   arrows: { name: 'Arrows ×8', give: 8, cost: { au: 2 }, desc: 'For bow or longbow.' },
