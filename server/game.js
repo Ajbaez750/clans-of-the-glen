@@ -1,6 +1,6 @@
 import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -16,7 +16,7 @@ export const WAVE_EVERY = 30, RESPAWN = 5, INVULN = 3;
 export class Game {
   constructor(size, { seed = Math.random() } = {}) {
     this.size = size; this.time = -5; this.tick = 0; this.over = null;
-    this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = [];
+    this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
     this.eventState = EVENTS.map(() => ({ until: -1, spawned: 0, nextSpawn: 0 }));
     this.teams = [0, 1].map((t) => {
@@ -208,10 +208,10 @@ export class Game {
   get frost() { const m = Math.max(0, this.time / 60 - 12); return 1 + 0.3 * m + 0.035 * m * m; }
   boxDist(p, b) { const x = clamp(p.body.x, b.x0, b.x1), z = clamp(p.body.z, b.z0, b.z1); return Math.hypot(p.body.x - x, p.body.z - z); }
   facing(p, min, b) { const x = clamp(p.body.x, b.x0, b.x1) - p.body.x, z = clamp(p.body.z, b.z0, b.z1) - p.body.z, l = Math.hypot(x, z) || 1; return (x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw)) / l > min; }
-  splash(src, x, y, z, r, dmg, k, structDmg = 0) {
+  splash(src, x, y, z, r, dmg, k, structDmg = 0, skip = null) {
     const team = src.team;
-    for (const q of this.players.values()) if (q.team !== team && q.alive) { const d = Math.hypot(q.body.x - x, q.body.y + 0.8 - y, q.body.z - z); if (d < r) this.hurt(q, dmg * (1 - 0.5 * d / r), src, { k, from: { x, z } }); }
-    for (const u of this.units) if (u.team !== team && u.hp > 0) { const d = Math.hypot(u.x - x, (u.y + 0.8 - y) * 0.7, u.z - z) - UNITS[u.type].r; if (d < r) this.hurt(u, dmg * (1 - 0.5 * Math.max(0, d) / r), src, { k }); }
+    for (const q of this.players.values()) if (q.team !== team && q.alive && q !== skip) { const d = Math.hypot(q.body.x - x, q.body.y + 0.8 - y, q.body.z - z); if (d < r) this.hurt(q, dmg * (1 - 0.5 * d / r), src, { k, from: { x, z } }); }
+    for (const u of this.units) if (u.team !== team && u.hp > 0 && u !== skip) { const d = Math.hypot(u.x - x, (u.y + 0.8 - y) * 0.7, u.z - z) - UNITS[u.type].r; if (d < r) this.hurt(u, dmg * (1 - 0.5 * Math.max(0, d) / r), src, { k }); }
     if (structDmg) {
       const E = this.teams[1 - team];
       for (const g of E.gates) if (g.hp > 0 && y < 8) { const b = g.box, dd = Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)); if (dd < r) this.hurt(g, structDmg, src, {}); }
@@ -237,7 +237,7 @@ export class Game {
       }
       dmg *= (1 - ARMORS[v.arm].red) * (1 - 0.08 * this.teams[v.team].up.armor);
       v.hp -= dmg; if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; }
-      if (o.melee && sp) { const dx = v.body.x - sp.x, dz = v.body.z - sp.z, l = Math.hypot(dx, dz) || 1, f = o.heavy ? 9 : 4.5; v.body.vx += dx / l * f; v.body.vz += dz / l * f; }
+      if (o.melee && sp && !(src.kind === 'u' && src.type <= ARCHER)) { const dx = v.body.x - sp.x, dz = v.body.z - sp.z, l = Math.hypot(dx, dz) || 1, f = o.heavy ? 9 : 4.5; v.body.vx += dx / l * f; v.body.vz += dz / l * f; }
       this.emit({ e: 'hurt', id: v.id, n: Math.round(dmg), by: byP ? byP.id : 0 });
       if (v.hp <= 0) this.killPlayer(v, src, o);
     } else if (v.kind === 'u') {
@@ -282,16 +282,47 @@ export class Game {
     v.swing = null; v.blocking = false;
     const killer = src.kind === 'p' ? src : v.lastHitBy && this.time - v.lastHitT < 8 ? v.lastHitBy : null;
     let name = src.kind === 'u' ? ['a warrior', 'an archer', 'a giant', 'a troll', 'the Cù-Sìth', 'a ram', 'a catapult', 'a tower archer'][src.type] : src.kind === 'cannon' ? 'a cannon' : 'the glen';
-    if (killer) {
-      killer.k++; name = killer.name;
-      const fe = Math.floor(v.fe / 2) + 10, au = Math.floor(v.au / 2) + 1; killer.fe += fe; killer.au += au; killer.dirty = true;
-      this.emit({ e: 'got', id: killer.id, c: 'fe', n: fe }); this.emit({ e: 'got', id: killer.id, c: 'au', n: au }); killer.info = true;
-    }
-    if (v.wep === 4) this.emit({ e: 'feed', m: 'Excalibur returns to the loch', team: 1 - v.team });
-    // everything but the pickaxe is lost, along with half the purse
-    v.fe = Math.floor(v.fe / 2); v.au = Math.floor(v.au / 2);
-    v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
+    if (killer) { killer.k++; name = killer.name; killer.info = true; killer.fe += 10; killer.au += 1; killer.dirty = true; this.emit({ e: 'got', id: killer.id, c: 'fe', n: 10 }); this.emit({ e: 'got', id: killer.id, c: 'au', n: 1 }); } // bounty
+    // Everything but the pickaxe is lost. A player who lands the killing blow takes it all; otherwise it lies where the victim fell.
+    const bag = { fe: v.fe, au: v.au, con: { ...v.con }, gear: [['wep', v.wep], ['sh', v.sh], ['arm', v.arm], ['rng', v.rng]].filter((g) => g[1]), x: v.body.x, y: v.body.y, z: v.body.z };
+    v.fe = v.au = 0; v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
+    if (src.kind === 'p' && src.alive) this.takeLoot(src, bag);
+    this.dropBag(bag);
     this.emit({ e: 'pdie', id: v.id, by: name, kt: killer ? killer.team : src.team ?? 1 - v.team });
+  }
+
+  // ------------------------------------------------------------ loot
+  bagEmpty(b) { return !b.fe && !b.au && !b.gear.length && !Object.values(b.con).some((n) => n > 0); }
+  /** Is this piece of gear an upgrade? A ballista is a specialist's tool, so it never replaces a bow by itself. */
+  wants(p, f, i) { return f === 'rng' ? !p.rng || (p.rng === 1 && i === 2) : i > p[f]; }
+  room(p, c) { return CONSUM[c].max ? Math.max(0, CONSUM[c].max - p.con[c]) : Infinity; }
+  canLoot(p, b) { return b.fe > 0 || b.au > 0 || b.gear.some(([f, i]) => this.wants(p, f, i)) || Object.keys(b.con).some((c) => b.con[c] > 0 && this.room(p, c) > 0); }
+  /** Hand over everything the player can use; whatever they cannot stays in the bag. */
+  takeLoot(p, b) {
+    const got = [];
+    for (const c of ['fe', 'au']) if (b[c] > 0) { p[c] += b[c]; this.emit({ e: 'got', id: p.id, c, n: b[c] }); b[c] = 0; }
+    const L = { wep: WEAPONS, sh: SHIELDS, arm: ARMORS, rng: RANGED }, left = [];
+    for (const [f, i] of b.gear) {
+      if (!this.wants(p, f, i)) { left.push([f, i]); continue; }
+      if (p[f]) left.push([f, p[f]]); // their old piece goes in the bag
+      p[f] = i; p.info = true; got.push(L[f][i].name);
+      if (f === 'wep' && i === 4) this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has taken Excalibur!` });
+    }
+    b.gear = left;
+    for (const c in b.con) { const n = Math.min(b.con[c], this.room(p, c)); if (n > 0) { p.con[c] += n; b.con[c] -= n; got.push(`${n} ${{ arrows: 'arrows', bolts: 'bolts', bomb: 'powder keg', wall: 'barricade', ladder: 'ladder', haggis: 'haggis' }[c]}`); } }
+    p.dirty = true; if (got.length) this.emit({ e: 'toast', to: p.id, m: 'Looted: ' + got.join(', ') });
+  }
+  dropBag(b) {
+    if (this.bagEmpty(b)) return; if (this.bags.length >= 40) this.endBag(this.bags[0], 0);
+    b.id = this.nextId++; b.y = Math.max(-0.7, floorAt(b.x, b.z, b.y + 0.3, null)) + 0.45; b.until = this.time + 90; b.from = this.time;
+    this.bags.push(b); this.emit({ e: 'pk+', id: b.id, c: 'bag', x: r2(b.x), y: r2(b.y), z: r2(b.z) });
+  }
+  endBag(b, by) { this.bags.splice(this.bags.indexOf(b), 1); this.emit({ e: 'pk-', id: b.id, by }); }
+  stepBags() {
+    for (const b of [...this.bags]) {
+      if (this.time > b.until) { this.endBag(b, 0); continue; }
+      for (const p of this.players.values()) if (p.alive && (p.body.x - b.x) ** 2 + (p.body.z - b.z) ** 2 < 2.6 && Math.abs(p.body.y + 0.4 - b.y) < 2.4 && this.canLoot(p, b)) { this.takeLoot(p, b); if (this.bagEmpty(b)) { this.endBag(b, p.id); break; } }
+    }
   }
 
   // ------------------------------------------------------------ shop
@@ -539,7 +570,8 @@ export class Game {
     if (u.hp <= 0 || t.hp <= 0 || t.alive === false) return;
     const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) * u.pow : 1, tp = t.body || t;
     const st = t.kind === 'gate' || t.kind === 'throne' || t.kind === 'cannon';
-    const dmg = (st ? s.gate * u.sap : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
+    const small = u.type <= ARCHER || u.type === GUARD;
+    const dmg = t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate * u.sap : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
     const d = Math.hypot(tp.x - u.x, tp.z - u.z);
     if (u.type === ARCHER || u.type === GUARD) {
       const T = d / 30 + 0.12; const jx = t.box ? clamp(u.x, -2.5, 2.5) : tp.x, ty = st ? 2.5 : tp.y + 1.2;
@@ -595,17 +627,20 @@ export class Game {
       for (const u of this.units) if (u.team !== T.t && u.hp > 0 && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
       if (!best) for (const p of this.players.values()) if (p.team !== T.t && p.alive && !(p.invuln > 0) && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true)) { const d = dist2(p.body, c); if (d < bd) { bd = d; best = p; } }
       if (!best) continue;
-      // one ball, one target: it follows whoever it was fired at and hurts nobody else
+      // the ball follows whoever it was fired at; only the back pair also bursts
       const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
-      c.yaw = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)); c.cd = inner ? 2.2 : 2.4;
-      this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball' });
-      this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
+      c.yaw = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)); c.cd = (inner ? 2.2 : 2.4) * (1 + 0.08 * Math.max(0, this.time / 60 - 12)); // powder freezes in the late winter, so the cannons slow down
+      this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball', area: inner ? (isP ? 22 : 40) : 0 });
+      this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), s: inner ? 1 : 0, c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
     }
   }
   stepLobs() {
     for (let i = this.lobs.length - 1; i >= 0; i--) {
-      const l = this.lobs[i]; l.t -= DT; if (l.t > 0) continue; this.lobs.splice(i, 1);
+      const l = this.lobs[i]; l.t -= DT; if (l.area && l.v.kind === 'p' && l.v.alive) { l.x = l.v.body.x; l.y = l.v.body.y; l.z = l.v.body.z; } if (l.t > 0) continue; this.lobs.splice(i, 1);
       if (l.v && l.v.hp > 0 && l.v.alive !== false) { const tp = l.v.body || l.v; if (l.k !== 'arrow' || l.v.box || (tp.x - l.x) ** 2 + (tp.z - l.z) ** 2 < 2.6) this.hurt(l.v, l.dmg, l.src); }
+      if (l.area) { // back cannons: the target takes the full hit, anyone close to them a lesser one
+        const at = l.v.kind === 'p' && !l.v.alive ? l : l.v.body || l.v; this.splash(l.src, at.x, at.y + 0.5, at.z, 3, l.area, l.k, 0, l.v);
+      }
       if (l.splash) this.splash(l.src, l.x, l.y, l.z, l.r, l.splash, l.k);
     }
   }
@@ -659,7 +694,7 @@ export class Game {
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
     if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
-    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepEvents();
+    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepEvents(); this.stepBags();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
     for (const T of this.teams) {
@@ -694,6 +729,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, pe: T.pe, ru: T.ru, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: this.pickups.map((o) => ({ id: o.id, c: o.c, x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
   }
 }

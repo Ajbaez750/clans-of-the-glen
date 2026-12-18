@@ -11,7 +11,7 @@ export const WEAPONS = [
   { id: 'sword1', name: 'Highland Broadsword', dmg: 31, cd: 0.52, range: 3.0, arc: 0.3, cost: { fe: 45 }, desc: 'Quick, honest steel.' },
   { id: 'axe', name: 'Lochaber Axe', dmg: 44, cd: 0.78, range: 3.6, arc: 0.1, cost: { fe: 95 }, desc: 'Long reach and a wide cleave.' },
   { id: 'claymore', name: 'Claymore', dmg: 62, cd: 0.85, range: 3.7, arc: 0.1, cost: { fe: 180 }, desc: 'Great two-hand blade. Heavy swings.' },
-  { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. Lost if you fall.' },
+  { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. If you fall, your killer takes it.' },
 ];
 export const SHIELDS = [
   { id: 'shield0', name: 'Wooden Targe', block: 0.5 },
@@ -74,6 +74,8 @@ export const UNITS = [
   { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },
 ];
 export const PLAYER_HP = 150;
+/** Warriors and archers barely scratch players, however upgraded they are. */
+export const MINION_VS_PLAYER = 1.5;
 export const EVENT_LEN = 80;
 export const EVENTS = [
   { side: 0, first: 0, every: 300, cur: 'pe', count: 16, name: "The Kelpie's Pool", short: 'Kelpie' },
