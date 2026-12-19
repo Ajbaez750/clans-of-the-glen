@@ -28,7 +28,6 @@ npm start        # http://localhost:3000
 | Left click / F | Attack or use item / heavy strike |
 | Right click | Shield. Raise it just before a blow lands to parry and stun. With Excalibur, leap |
 | 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis. Drag them into your own order in the pause menu (Esc) |
-| N / X | Next card / skip, while the first-match tutorial is showing (replay it from the Esc menu) |
 | E | Trade with your merchant, open the clan chest, or (hold) pull Excalibur |
 | Tab, Enter, Esc | Scoreboard, chat (start with `/` for team only), menu |
 
@@ -47,7 +46,8 @@ npm start        # http://localhost:3000
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
 - You start, and come back after death, in your own throne room.
-- **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
+- Every match opens with a short guide under the progress bars: how to win, the forge, the merchant, the clan chest, the isles. Leaving the castle jumps to the isles, and then it is over for that match.
+- **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to your throne room with 3 seconds of protection.
 - **Winter** sets in at 25:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 
 ## Where things live

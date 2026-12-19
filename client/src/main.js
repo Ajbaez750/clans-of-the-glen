@@ -69,7 +69,7 @@ function act(a, v) {
     case 'team': net.send({ t: 'team', team: +v }); break; case 'addbot': net.send({ t: 'bot', team: +v }); break; case 'rmbot': net.send({ t: 'bot', rm: +v }); break; case 'fill': net.send({ t: 'bot', fill: 1 }); break; case 'start': net.send({ t: 'start' }); break;
     case 'leave': case 'quit': net.send({ t: 'leave' }); ui.close(); endMatch(); break; case 'lobby': net.send({ t: 'lobby' }); ui.close(); break;
     case 'copy': navigator.clipboard?.writeText(document.querySelector('.code').textContent).catch(() => {}); break;
-    case 'help': ui.help(); break; case 'tutorial': ui.close(); tut.start(); if (S.on && !S.over) lock(); break; case 'settings': ui.settings(false); break; case 'close': ui.close(); if (S.on && !S.over) lock(); break;
+    case 'help': ui.help(); break; case 'settings': ui.settings(false); break; case 'close': ui.close(); if (S.on && !S.over) lock(); break;
   }
 }
 
@@ -219,7 +219,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && !ui.open) { e.preventDefault(); keys.clear(); ci.hidden = false; ci.focus(); document.exitPointerLock?.(); return; }
   if (e.code === 'Escape') { if (ui.open && ui.open !== 'end') { ui.close(); lock(); } else if (!ui.open) ui.settings(true); return; }
   if (e.code === 'KeyE') { if (!ui.open && nearStone()) { keys.add('KeyE'); return; } if (ui.open === 'shop' || ui.open === 'chest') { ui.close(); lock(); } else if (atChest() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.chest(); net.send({ t: 'chest', open: 1 }); } else if (nearChest(1 - S.myTeam) && !ui.open) ui.toast('Locked. Only the other clan can open this chest.'); else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
-  if (tut.on && !ui.open) { if (e.code === 'KeyN') { tut.next(); return; } if (e.code === 'KeyX') { tut.finish(); return; } }
   if (e.code === 'KeyF') heavy = true; if (/^Digit[1-7]$/.test(e.code)) pick(opt.hb[+e.code[5] - 1]); keys.add(e.code);
 });
 addEventListener('keyup', (e) => { if (e.code === 'Tab') ui?.score(false); keys.delete(e.code); });
@@ -336,8 +335,9 @@ function text(t, x, y, f, c, lw = 4) { ox.font = f; ox.textAlign = 'center'; ox.
 /** A tutorial marker: hangs over the place itself, or waits at the edge of the screen and points the way. */
 function marker(m, n) {
   v.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const back = v.z > -0.1, th = Math.tan(cam.fov * Math.PI / 360), d = Math.max(0.1, Math.abs(v.z)); let X = v.x / (d * th * cam.aspect), Y = v.y / (d * th);
-  const L = VW > 1000 ? 380 : 70, x0 = L, x1 = VW - 70, y0 = 150, y1 = VH - 170, px = (X * 0.5 + 0.5) * VW, py = (-Y * 0.5 + 0.5) * VH, far = Math.hypot(m.x - S.body.x, m.z - S.body.z); let x = px, y = py, a = null;
-  if (back || px < 40 || px > VW - 40 || py < 40 || py > VH - 60) { if (back) { X = Math.sign(X || 1) * Math.max(1.2, Math.abs(X)); Y = -0.2; } const mx = (x0 + x1) / 2, my = (y0 + y1) / 2; let dx = X * VW / 2, dy = -Y * VH / 2; const k = Math.min((x1 - x0) / 2 / (Math.abs(dx) || 1), (y1 - y0) / 2 / (Math.abs(dy) || 1)); x = mx + dx * k; y = my + dy * k; a = Math.atan2(dy, dx); } else y += Math.sin(n * 3.2) * 4;
+  const x0 = 70, x1 = VW - 70, y0 = 200, y1 = VH - 170, px = (X * 0.5 + 0.5) * VW, py = (-Y * 0.5 + 0.5) * VH, far = Math.hypot(m.x - S.body.x, m.z - S.body.z); let x = px, y = py, a = null;
+  if (back || px < 40 || px > VW - 40 || py < 40 || py > VH - 60) { if (back) { X = Math.sign(X || 1) * Math.max(1.2, Math.abs(X)); Y = -0.2; } const mx = (x0 + x1) / 2, my = (y0 + y1) / 2; let dx = X * VW / 2, dy = -Y * VH / 2; const k = Math.min((x1 - x0) / 2 / (Math.abs(dx) || 1), (y1 - y0) / 2 / (Math.abs(dy) || 1)); x = mx + dx * k; y = my + dy * k; a = Math.atan2(dy, dx); } else y = Math.max(y, y0) + Math.sin(n * 3.2) * 4; // never behind the card
+  const card = $('tut').getBoundingClientRect(); if (x > card.left - 60 && x < card.right + 60 && y > card.top - 20 && y < card.bottom + 62) y = card.bottom + 62; // never under the card
   ox.save(); ox.translate(x, y); ox.rotate(a === null ? Math.PI / 2 : a); ox.beginPath(); ox.moveTo(16, 0); ox.lineTo(-9, -13); ox.lineTo(-3, 0); ox.lineTo(-9, 13); ox.closePath(); ox.fillStyle = m.c; ox.fill(); ox.lineWidth = 3; ox.lineJoin = 'round'; ox.strokeStyle = '#1b1724'; ox.stroke(); ox.restore();
   text(m.label, x, y - 34, '700 18px Alegreya', m.c, 5); text(`${Math.round(far)} m`, x, y - 18, '700 14px Alegreya', '#fff', 4);
 }
