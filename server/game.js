@@ -569,7 +569,7 @@ export class Game {
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'troll' });
     }
     if (u.type === GOLEM) {
-      const x = u.x - Math.sin(u.yaw) * 3.2, z = u.z - Math.cos(u.yaw) * 3.2;
+      const x = u.x - Math.sin(u.yaw) * 4.2, z = u.z - Math.cos(u.yaw) * 4.2;
       this.splash(u, x, u.y, z, s.splash, s.dmg, 'golem'); if (st && t.hp > 0) this.hurt(t, dmg, u);
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'golem' });
     }

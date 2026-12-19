@@ -66,7 +66,7 @@ export const SIEGE = {
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'The green fairy hound. Swift hunter that tears into minions and players.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
-  golem: { name: 'Cairn Golem', cost: { ru: 36 }, monster: true, desc: 'A walking fortress. Very slow, very tough. Its blows crush all around it.' },
+  golem: { name: 'Basalt Golem', cost: { ru: 36 }, monster: true, desc: 'A living sea cliff. Very slow, very tough. Its blows crush all around it.' },
 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8 };
 export const UNITS = [
@@ -78,7 +78,7 @@ export const UNITS = [
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
   { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },
-  { hp: 13000, r: 2.2, h: 9.6, speed: 1.3, dmg: 190, cd: 7.5, range: 4, gate: 1150, splash: 7.5 },
+  { hp: 13000, r: 2.2, h: 8.4, speed: 1.3, dmg: 190, cd: 7.5, range: 4, gate: 1150, splash: 7.5 },
 ];
 /** Excalibur: when its stone rises (seconds), how long before that everyone is warned, and how long the sword takes to pull. */
 export const SWORD = { at: 1800, warn: 30, pull: 10, reach: 2.9 };
