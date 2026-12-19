@@ -27,7 +27,7 @@ npm start        # http://localhost:3000
 | WASD, Shift, Space | Move, sprint, jump |
 | Left click / F | Attack or use item / heavy strike |
 | Right click | Shield. Raise it just before a blow lands to parry and stun. With Excalibur, leap |
-| 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis |
+| 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis. Drag them into your own order in the pause menu (Esc) |
 | E | Trade with your merchant, or open the clan chest |
 | Tab, Enter, Esc | Scoreboard, chat (start with `/` for team only), menu |
 
@@ -38,9 +38,9 @@ npm start        # http://localhost:3000
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
-- **Iron and gold** pile up at your forge. Enemies can raid it.
+- **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
 - **The clan chest** beside the merchant's stall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
-- **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings.
+- **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings, minion upgrades and forge upgrades.
 - **Cailleach Runes** rise on the east isle from 10:00, one every 30 seconds. They buy rams, catapults, monsters and Excalibur.
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.

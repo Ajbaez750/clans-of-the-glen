@@ -1,6 +1,6 @@
 import { CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, GEN_EVERY, SURGE } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, GEN_EVERY, SURGE, FORGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -24,7 +24,7 @@ export class Game {
       const gh = 2000 + 350 * size;
       return {
         t, up: { armor: 0, damage: 0, hearth: 0, pillar: 0, forge: 0, mdmg: 0, mhp: 0, mwave: 0 },
-        forge: { fe: 10, au: 0 }, chest: { fe: 0, au: 0, pe: 0, ru: 0 }, lid: false, dirty: true,
+        forge: { fe: 10, au: 0, pe: 0, ru: 0 }, chest: { fe: 0, au: 0, pe: 0, ru: 0 }, lid: false, dirty: true,
         gates: [this.struct('gate', t, gh, points[t].gates[0], 0), this.struct('gate', t, Math.round(gh * 0.8), points[t].gates[1], 1)],
         throne: this.struct('throne', t, 1000 + 350 * size, points[t].throne),
         cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, CANNON_HP, c, i), { cd: 1 + i * 0.6, yaw: t ? Math.PI : 0, pitch: 0, lastHit: -99 })),
@@ -103,7 +103,7 @@ export class Game {
       const f = points[t].forge;
       if (p.body.y < 2 && (p.body.x - f.x) ** 2 + (p.body.z - f.z) ** 2 < 3.1 ** 2) {
         const F = this.teams[t].forge, near = [...this.players.values()].filter((q) => q.alive && (q.body.x - f.x) ** 2 + (q.body.z - f.z) ** 2 < 3.1 ** 2).length;
-        for (const c of ['fe', 'au']) { const n = Math.ceil(Math.floor(F[c]) / near); if (n > 0) { F[c] -= n; p[c] += n; p.dirty = true; this.emit({ e: 'got', id: p.id, c, n }); } }
+        for (const c of CURS) { const n = Math.ceil(Math.floor(F[c] + 1e-6) / near); if (n > 0) { F[c] -= n; p[c] += n; p.dirty = true; this.emit({ e: 'got', id: p.id, c, n }); } }
       }
     }
   }
@@ -362,7 +362,7 @@ export class Game {
       const it = TEAMUP[item], l = T.up[item]; if (l >= it.cost.length) return fail('Fully upgraded.');
       if (!pay({ [it.cur]: it.cost[l] })) return fail('Not enough ' + this.short({ [it.cur]: 1 }) + '.');
       T.up[item]++; T.dirty = true; if (item === 'pillar') this.syncGuards(T);
-      this.emit({ e: 'bought', id, item }); this.emit({ e: 'teamup', team: p.team, m: `${p.name} bought ${it.name} ${'I'.repeat(l + 1)}` }); return null;
+      this.emit({ e: 'bought', id, item }); this.emit({ e: 'teamup', team: p.team, m: `${p.name} bought ${it.name} ${['I', 'II', 'III', 'IV'][l]}` }); return null;
     }
     if (SIEGE[item]) {
       const it = SIEGE[item];
@@ -678,8 +678,9 @@ export class Game {
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
     for (const T of this.teams) {
-      const m = (1 + 0.4 * T.up.forge) * DT;
-      T.forge.fe = Math.min(140, T.forge.fe + (0.85 + 0.35 * this.size) * m); T.forge.au = Math.min(30, T.forge.au + (0.1 + 0.055 * this.size) * m);
+      const l = T.up.forge, make = (c, n) => (T.forge[c] = Math.min(FORGE.cap[c], T.forge[c] + n * DT));
+      make('fe', (0.85 + 0.35 * this.size) * FORGE.iron[l]); make('au', (0.1 + 0.055 * this.size) * FORGE.gold[l]);
+      if (FORGE.pearl[l]) make('pe', 1 / FORGE.pearl[l]); if (FORGE.rune[l]) make('ru', 1 / FORGE.rune[l]);
       const due = T.guardRespawn.filter((g) => g.t <= this.time); if (due.length) { T.guardRespawn = T.guardRespawn.filter((g) => g.t > this.time); this.syncGuards(T); }
     }
   }
@@ -701,7 +702,7 @@ export class Game {
       t: 's', k: this.tick, T: r2(this.time),
       p: [...this.players.values()].map((p) => [p.id, r2(p.body.x), r2(p.body.y), r2(p.body.z), r2(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r2(p.pitch), Math.ceil(p.hp), (p.alive ? 1 : 0) | (p.invuln > 0 ? 2 : 0) | (p.blocking ? 4 : 0) | (p.body.onGround ? 8 : 0) | (p.body.leaping ? 16 : 0) | (p.body.sprinting ? 32 : 0) | (p.body.climb ? 64 : 0) | (p.body.stun > 0 ? 128 : 0), p.slot, p.anim, p.animN || 0, p.alive ? 0 : Math.ceil(p.respawn)]),
       g: this.teams.map((T) => [Math.ceil(T.gates[0].hp), Math.ceil(T.gates[1].hp), Math.ceil(T.throne.hp), ...T.cannons.map((c) => Math.ceil(c.hp))]),
-      f: this.teams.map((T) => [Math.floor(T.forge.fe), Math.floor(T.forge.au)]),
+      f: this.teams.map((T) => CURS.map((c) => Math.floor(T.forge[c] + 1e-6))),
     };
   }
   self(p) { const b = p.body; return { q: p.lastSeq, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.onGround ? 1 : 0, b.stam, b.tired, b.leapCd, b.leaping, b.stun].map((v) => Math.round(v * 1000) / 1000) }; }

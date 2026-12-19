@@ -9,10 +9,12 @@ import { UI, load, save } from './ui.js';
 import { initAudio, play, setVolume, setEar } from './audio.js';
 import { stepPlayer, newBody, solidAt, K } from '../../shared/physics.js';
 import { points, terrain, toD, TEAM_SIGN, ISLE_X, G as CG, castles } from '../../shared/map.js';
-import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, PLAYER_HP } from '../../shared/items.js';
+import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, FORGE, PLAYER_HP } from '../../shared/items.js';
 
 const DT = 1 / 30, $ = (id) => document.getElementById(id), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const opt = { sens: +(load('sens') || 1), vol: +(load('vol') ?? 0.5), q: +(load('q') ?? 1), inv: load('inv') === 'true' };
+/** The player's own hotbar order: which item (1 blade ... 7 haggis) sits on each key. Falls back to the standard order if what was saved is not all seven. */
+function hotbar(v) { const a = String(v || '').split(',').map(Number); return a.length === 7 && [1, 2, 3, 4, 5, 6, 7].every((n) => a.includes(n)) ? a : [1, 2, 3, 4, 5, 6, 7]; }
+const opt = { sens: +(load('sens') || 1), vol: +(load('vol') ?? 0.5), q: +(load('q') ?? 1), inv: load('inv') === 'true', hb: hotbar(load('hb')) };
 setVolume(opt.vol);
 
 // ---------------------------------------------------------------- renderer and world
@@ -27,7 +29,7 @@ const app = { opt, S: null, act, setOpt(k, v) { opt[k] = v; save(k, v); if (k ==
 let W, C, crowd, fx, merchants, ui, net, icons;
 /** everything we know about the match */
 const S = (app.S = fresh());
-function fresh() { return { on: false, you: 0, myTeam: 0, size: 1, time: 0, players: new Map(), info: new Map(), units: new Map(), dying: [], props: new Map(), picks: new Map(), g: null, max: null, f: [[0, 0], [0, 0]], surge: [0, 0], inv: { fe: 0, au: 0, pe: 0, ru: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 } }, team: { up: {} }, slot: 1, cd: 0, cdMax: 1, hurt: 0, prompt: '', off: null, pend: [], q: 0, body: newBody(0, 0, 0), prev: [0, 0, 0], err: [0, 0, 0], yaw: 0, pitch: 0, acc: 0, over: null, nums: [], killer: '', alarm: [0, 0, 0, 0] }; }
+function fresh() { return { on: false, you: 0, myTeam: 0, size: 1, time: 0, players: new Map(), info: new Map(), units: new Map(), dying: [], props: new Map(), picks: new Map(), g: null, max: null, f: [[0, 0, 0, 0], [0, 0, 0, 0]], surge: [0, 0], inv: { fe: 0, au: 0, pe: 0, ru: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 } }, team: { up: {} }, slot: 1, cd: 0, cdMax: 1, hurt: 0, prompt: '', off: null, pend: [], q: 0, body: newBody(0, 0, 0), prev: [0, 0, 0], err: [0, 0, 0], yaw: 0, pitch: 0, acc: 0, over: null, nums: [], killer: '', alarm: [0, 0, 0, 0] }; }
 
 // ---------------------------------------------------------------- boot
 setTimeout(async () => {
@@ -45,7 +47,7 @@ function makeIcons() {
   const t = new THREE.WebGLRenderTarget(rt, rt, { samples: 4 }); t.texture.colorSpace = THREE.SRGBColorSpace; const px = new Uint8Array(rt * rt * 4), cv = document.createElement('canvas'); cv.width = cv.height = rt; const g = cv.getContext('2d'), im = g.createImageData(rt, rt);
   const shot = (k, geos, rx, ry, rz, zoom = 1) => { const G = new THREE.Group(); for (const q of geos) { const m = new THREE.Mesh(q, mat), l = new THREE.Mesh(q, outlineMat(1.6)); G.add(m, l); } G.rotation.set(rx, ry, rz, 'YXZ'); sc.add(G); G.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(G), s = b.getBoundingSphere(new THREE.Sphere()); c.position.set(s.center.x, s.center.y, s.center.z + s.radius * 4.05 / zoom); c.lookAt(s.center); renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, c); renderer.readRenderTargetPixels(t, 0, 0, rt, rt, px); renderer.setRenderTarget(null); for (let y = 0; y < rt; y++) im.data.set(px.subarray((rt - 1 - y) * rt * 4, (rt - y) * rt * 4), y * rt * 4); g.putImageData(im, 0, 0); o[k] = cv.toDataURL(); sc.remove(G); };
   const bl = [0.9, 0.55, 0.75, 1.25]; for (const w of WEAPONS) shot(w.id, [itemGeo(w.id)], 1.15, 0.5, -0.75, 1.2); for (const s of SHIELDS) shot(s.id, [itemGeo(s.id)], 0.1, Math.PI - 0.5, 0, 1.15); for (const r of RANGED) if (r) shot(r.id, [itemGeo(r.id)], 0.35, r.id === 'ballista' ? 0.9 : 1.3, 0.3, 1.15); for (const p of PICKS) if (p) shot(p.id, [itemGeo(p.id)], 0.2, 1.35, 0.8, 1.15);
-  ['armor0', 'armor1', 'armor2', 'armor3'].forEach((k, i) => shot(k, [humanParts({ team: 1, tier: i, hair: 0, skin: 0 })[0]], 0, Math.PI - 0.35, 0, 1.2));
+  ['armor0', 'armor1', 'armor2', 'armor3', 'armor4'].forEach((k, i) => shot(k, [humanParts({ team: 1, tier: i, hair: 0, skin: 0 })[0]], 0, Math.PI - 0.35, 0, 1.2));
   shot('arrows', [itemGeo('arrow')], 0.5, 0.7, 0.5, 1.2); shot('bolts', [itemGeo('bolt')], 0.5, 0.7, 0.5, 1.2); shot('bomb', [itemGeo('bomb')], 0.2, 0.4, 0, 1.15); shot('wall', [itemGeo('wallh')], 0.1, 2.6, 0, 1.15); shot('ladder', [itemGeo('ladderh')], 1.1, 0.4, -0.4, 1.2); shot('haggis', [itemGeo('haggis')], 0.4, 0.5, 0, 1.15);
   shot('armor', [humanParts({ team: 1, tier: 3, hair: 0, skin: 0 })[1]], 0, Math.PI - 0.4, 0, 1.15); shot('damage', [itemGeo('sword1')], 1.15, 0.5, -0.75, 1.2); shot('pillar', [itemGeo('longbow')], 0.2, 1.3, 0.3, 1.15); shot('mdmg', [itemGeo('spear')], 1.1, 0.5, -0.75, 1.2); shot('mhp', [itemGeo('mshield1')], 0.1, Math.PI - 0.5, 0, 1.15); shot('mwave', [humanParts({ team: 1, tier: 2, hair: 2, skin: 0, helm: 2, kind: 'm' })[1]], 0, Math.PI - 0.4, 0, 1.15);
   const fire = new Geo(); for (let i = 0; i < 4; i++) fire.cyl(0.07, 0.07, 0.9, 7, { p: [0, 0.07, 0], r: [1.57, i * 0.8, 0], c: 0x6a4630 }); for (const [x, y, s, c1] of [[0, 0.45, 0.32, 0xff7a24], [-0.2, 0.32, 0.2, 0xff7a24], [0.2, 0.32, 0.22, 0xff7a24], [0, 0.35, 0.2, 0xffd04a]]) fire.ico(s, 2, { p: [x, y, c1 === 0xffd04a ? 0.2 : 0], s: [0.8, 1.5, 0.8], c: c1, c2: 0xffe680 }); shot('hearth', [fire.build()], 0.25, 0.3, 0, 1.1);
@@ -173,7 +175,7 @@ const pearlM = toon({ rim: 1, emissive: 0x125a70 }), runeM = toon({ rim: 1, emis
 function addPick(o) { const m = o.c === 'bag' ? inked(bagG, bagM, 1) : inked(o.c === 'pe' ? pearlG : runeG, o.c === 'pe' ? pearlM : runeM, 1, { receive: false }); m.position.set(o.x, o.y, o.z); scene.add(m); S.picks.set(o.id, { ...o, m }); }
 let piles; function buildForgePiles() {
   const ig = new Geo().shape([[-0.16, 0], [0.16, 0], [0.11, 0.11], [-0.11, 0.11]], 0.46, { c: 0xaab4c2, c2: 0xeaf0f6 }).build(), gg = new Geo().shape([[-0.14, 0], [0.14, 0], [0.09, 0.1], [-0.09, 0.1]], 0.4, { c: 0xe0a52c, c2: 0xffe680 }).build(); const mat = toon({ rim: 0.5 });
-  piles = [0, 1].map((t) => [ig, gg].map((g, k) => { const n = k ? 12 : 40, m = new THREE.InstancedMesh(g, mat, n), o = new THREE.InstancedMesh(g, outlineMat(0.7), n), f = points[t].forge, d = new THREE.Object3D(); for (let i = 0; i < n; i++) { const ly = k ? Math.floor(i / 4) : Math.floor(i / 10), j = k ? i % 4 : i % 10; d.position.set(f.x + (k ? 1.3 + (j % 2) * 0.42 : -0.95 + (j % 5) * 0.4), 0.06 + ly * 0.115, f.z + (k ? (j > 1 ? 0.25 : -0.25) : (j > 4 ? 0.28 : -0.28))); d.rotation.y = ly % 2 ? 0.12 : -0.06; d.updateMatrix(); m.setMatrixAt(i, d.matrix); } o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; m.castShadow = true; m.count = o.count = 0; scene.add(m, o); return { m, o, n }; }));
+  piles = [0, 1].map((t) => [ig, gg, pearlG, runeG].map((g, k) => { const n = [40, 12, FORGE.cap.pe, FORGE.cap.ru][k], m = new THREE.InstancedMesh(g, k < 2 ? mat : k === 2 ? pearlM : runeM, n), o = new THREE.InstancedMesh(g, outlineMat(0.7), n), f = points[t].forge, d = new THREE.Object3D(); for (let i = 0; i < n; i++) { if (k > 1) { d.position.set(f.x + (k === 2 ? -1.5 + (i % 5) * 0.36 : 0.75 + (i % 3) * 0.36), 0.22, f.z - TEAM_SIGN[t] * (1.15 + Math.floor(i / (k === 2 ? 5 : 3)) * 0.4)); d.rotation.y = i; d.scale.setScalar(0.5); d.updateMatrix(); m.setMatrixAt(i, d.matrix); continue; } const ly = k ? Math.floor(i / 4) : Math.floor(i / 10), j = k ? i % 4 : i % 10; d.position.set(f.x + (k ? 1.3 + (j % 2) * 0.42 : -0.95 + (j % 5) * 0.4), 0.06 + ly * 0.115, f.z + (k ? (j > 1 ? 0.25 : -0.25) : (j > 4 ? 0.28 : -0.28))); d.rotation.y = ly % 2 ? 0.12 : -0.06; d.updateMatrix(); m.setMatrixAt(i, d.matrix); } o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; m.castShadow = true; m.count = o.count = 0; scene.add(m, o); return { m, o, n }; }));
 }
 
 // ---------------------------------------------------------------- input
@@ -182,7 +184,7 @@ const lock = () => { try { const p = canvas.requestPointerLock(); p?.catch?.(() 
 const locked = () => document.pointerLockElement === canvas;
 canvas.addEventListener('mousedown', (e) => { if (!S.on || S.over) return; initAudio(); if (!locked()) { lock(); return; } mb |= e.button === 0 ? 1 : e.button === 2 ? 2 : 0; }); addEventListener('mouseup', (e) => (mb &= ~(e.button === 0 ? 1 : e.button === 2 ? 2 : 0))); addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => { if (!locked() || !S.on) return; const k = 0.0023 * opt.sens; S.yaw -= clamp(e.movementX, -300, 300) * k; S.pitch = clamp(S.pitch - clamp(e.movementY, -300, 300) * k * (opt.inv ? -1 : 1), -1.35, 1.35); });
-addEventListener('wheel', (e) => { if (!S.on || !locked()) return; let s = S.slot; for (let i = 0; i < 7; i++) { s = ((s - 1 + (e.deltaY > 0 ? 1 : 6)) % 7) + 1; if (hasSlot(s)) break; } pick(s); }, { passive: true });
+addEventListener('wheel', (e) => { if (!S.on || !locked()) return; let s = S.slot, k = opt.hb.indexOf(s); for (let i = 0; i < 7; i++) { k = (k + (e.deltaY > 0 ? 1 : 6)) % 7; s = opt.hb[k]; if (hasSlot(s)) break; } pick(s); }, { passive: true });
 addEventListener('blur', () => { keys.clear(); mb = 0; });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) { mb = 0; keys.clear(); } });
 function hasSlot(s) { const i = S.inv; return s === 1 || (s === 2 && i.rng) || (s === 3 && i.pick) || (s === 4 && i.con.bomb) || (s === 5 && i.con.wall) || (s === 6 && i.con.ladder) || (s === 7 && i.con.haggis); }
@@ -195,7 +197,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && !ui.open) { e.preventDefault(); keys.clear(); ci.hidden = false; ci.focus(); document.exitPointerLock?.(); return; }
   if (e.code === 'Escape') { if (ui.open && ui.open !== 'end') { ui.close(); lock(); } else if (!ui.open) ui.settings(true); return; }
   if (e.code === 'KeyE') { if (ui.open === 'shop' || ui.open === 'chest') { ui.close(); lock(); } else if (atChest() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.chest(); net.send({ t: 'chest', open: 1 }); } else if (nearChest(1 - S.myTeam) && !ui.open) ui.toast('Locked. Only the other clan can open this chest.'); else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
-  if (e.code === 'KeyF') heavy = true; if (/^Digit[1-7]$/.test(e.code)) pick(+e.code[5]); keys.add(e.code);
+  if (e.code === 'KeyF') heavy = true; if (/^Digit[1-7]$/.test(e.code)) pick(opt.hb[+e.code[5] - 1]); keys.add(e.code);
 });
 addEventListener('keyup', (e) => { if (e.code === 'Tab') ui?.score(false); keys.delete(e.code); });
 const nearChest = (t) => { const c = points[t].chest; return Math.hypot(S.body.x - c.x, S.body.z - c.z) < 3.3 && S.body.y < 2.5; };
@@ -266,7 +268,7 @@ function castleFx(n, dt) {
     { const q = c.chest, w = S.on ? q.want : 0; q.open += clamp(w - q.open, -dt * 2.6, dt * 2.6); const k = q.open * q.open * (3 - 2 * q.open); q.lid.rotation.x = k * 1.85; if (w && Math.random() < dt * 5) fx.add(q.pos[0] + (Math.random() - 0.5) * 0.7, 0.9, q.pos[2] + (Math.random() - 0.5) * 1.6, { c: 0xffe27a, k: 1, r: 0.13, vy: 1.1, sp: 0.3, T: 0.8 }); }
     c.throne.visible = !(g && g[2] <= 0);
     c.cannons.forEach((k, i) => { const dead = g && g[3 + i] <= 0, idle = g && i > 1 && g[0] > 0; k.recoil = Math.max(0, k.recoil - dt * 3); k.root.rotation.y += wrap(k.yaw - k.root.rotation.y) * Math.min(1, dt * 12); k.barrel.position.z = k.recoil * 0.5; k.piv.rotation.x += ((dead ? -0.5 : idle ? -0.25 : n - k.aimed < 5 ? k.pitch : 0.0) - k.piv.rotation.x) * Math.min(1, dt * 3); k.mat.color.setScalar(dead ? 0.35 : 1); if (dead && Math.random() < dt * 6) fx.add(k.root.position.x, k.root.position.y + 1, k.root.position.z, { c: 0x57525e, r: 0.35, r1: 1.2, vy: 1.8, sp: 0.4, T: 1.5 }); });
-    const f = S.on ? S.f[t] : [26, 5]; piles[t].forEach((p, k) => (p.m.count = p.o.count = Math.min(p.n, k ? f[1] : Math.ceil(f[0] / 2)))); }
+    const f = S.on ? S.f[t] : [26, 5, 0, 0]; piles[t].forEach((p, k) => (p.m.count = p.o.count = Math.min(p.n, k ? f[k] : Math.ceil(f[0] / 2)))); }
 }
 const A = { near: [] };
 function game(n, dt) {
@@ -281,7 +283,7 @@ function game(n, dt) {
     if (p.at < 1) { const w = p.at; p.at += dt / p.al; if (p.arc && p.at > 0.2 && w <= 0.2 || p.arc && p.anim === 4 && p.at > 0.4 && w <= 0.4) { p.arc = false; const ws = WEAPONS[i.wep]; if (p.anim !== 5) fx.arc(x, y, z, yaw, p.anim === 4 ? 3 : p.anim, i.wep === 4 ? 0x8fe6ff : p.anim === 4 ? 0xffd88a : 0xf4f8ff, ws.range * (p.anim === 4 ? 0.95 : 0.8)); play('swing', [x, y, z]); } }
     p.flash = Math.max(0, (p.flash || 0) - dt * 6); p.hero.mat.userData.u.uFlash.value.set(p.inv ? 1 : 1, p.inv ? 0.92 : 1, p.inv ? 0.55 : 1, Math.max(p.flash * 0.8, p.inv ? 0.28 + 0.22 * Math.sin(n * 12) : 0));
     if (!p.alive) p.die = Math.min(1, (p.die || 0.001) + dt * 3); else p.die = 0; p.hero.g.visible = p.alive || p.die < 1 || own || true; if (!p.alive && p.resp > 0 && p.die >= 1 && !own) { p.gone = (p.gone || 0) + dt; } else p.gone = 0; if (p.gone > 1.5) p.hero.g.visible = false;
-    const sl = own ? S.slot : p.slot, item = sl === 1 ? WEAPONS[i.wep].id : sl === 2 && i.rng ? RANGED[i.rng].id : sl === 3 && i.pick ? PICKS[i.pick].id : ['', '', '', '', 'bomb', 'wallh', 'ladderh', 'haggis'][sl] || WEAPONS[i.wep].id; const two = item === 'claymore' || item === 'axe' || item === 'excalibur', bowy = item === 'bow' || item === 'longbow';
+    const sl = own ? S.slot : p.slot, item = sl === 1 ? WEAPONS[i.wep].id : sl === 2 && i.rng ? RANGED[i.rng].id : sl === 3 && i.pick ? PICKS[i.pick].id : ['', '', '', '', 'bomb', 'wallh', 'ladderh', 'haggis'][sl] || WEAPONS[i.wep].id; const two = item === 'claymore' || item === 'axe' || item === 'excalibur' || item === 'warhammer', bowy = item === 'bow' || item === 'longbow';
     p.hero.gear(i.arm, item, sl === 1 && !two || (sl === 1 && p.block) ? SHIELDS[i.sh].id : null);
     const blk = own ? (mb & 2) && sl === 1 && i.wep !== 4 && S.cd <= 0 : p.block;
     p.hero.draw(x, y, z, yaw, { spd: p.alive ? p.spd : 0, ph: p.ph, t: n + p.id, seed: p.id, anim: p.anim, at: p.at, block: blk && p.alive, air: own ? !b.onGround : !p.ground, leap: p.alive && (own ? b.leaping : p.leap), climb: own ? b.climb : p.climb, stun: own ? b.stun > 0 : p.stun, bowHeld: bowy, aim: bowy && (own || p.at < 1), pitch, heavyW: two || item === 'ballista' }, dt, p.die);

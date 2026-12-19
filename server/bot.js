@@ -129,7 +129,7 @@ function decide(g, p, a, my, en, home) {
     else a.goal = { x: (a.seed - 0.5) * 3, z: toZ(et, 68), hit: 1, r: 3.8, stop: 1 };
   }
 }
-const blessings = (my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge'].filter((k) => TEAMUP[k].cost[my.up[k]] <= pe);
+const blessings = (my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge', 'mdmg', 'mhp', 'mwave'].filter((k) => TEAMUP[k].cost[my.up[k]] <= pe);
 const hasHuman = (g, p) => [...g.players.values()].some((q) => q.team === p.team && !q.bot);
 /** Pearls and runes go to the clan chest. With people on the team it is theirs to spend; a clan of bots takes them out again once something can be bought. */
 function banking(g, p, a, my) {
@@ -159,7 +159,8 @@ function shop(g, p, a, my, en) {
   if (p.wep === 1 && tryBuy('axe', { fe: 95 })) return;
   if (p.sh === 0 && p.arm && tryBuy('shield1', { fe: 55 })) return;
   if (!p.rng && a.seed > 0.5 && tryBuy('bow', { au: 10 })) return;
-  if (p.con.bomb < 4 && tryBuy('bomb', { au: 7 })) return;
-  if (p.au > 30) { const k = ['mdmg', 'mhp', 'mwave'][Math.floor(Math.random() * 3)], c = TEAMUP[k].cost[my.up[k]]; if (c) tryBuy(k, { au: c }); }
+  if (p.arm >= 2 && p.arm < 4 && tryBuy('armor4', { au: 80 })) return;
+  if (p.wep < 4 && p.arm === 4 && tryBuy('warhammer', { au: 70 })) return;
+  if (p.con.bomb < (p.arm >= 2 ? 2 : 4) && tryBuy('bomb', { au: 7 })) return;
   if (p.con.haggis < 1) tryBuy('haggis', { fe: 18 });
 }

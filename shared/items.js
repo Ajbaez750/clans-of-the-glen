@@ -12,6 +12,7 @@ export const WEAPONS = [
   { id: 'axe', name: 'Lochaber Axe', dmg: 44, cd: 0.78, range: 3.6, arc: 0.1, cost: { fe: 95 }, desc: 'Long reach and a wide cleave.' },
   { id: 'claymore', name: 'Claymore', dmg: 62, cd: 0.85, range: 3.7, arc: 0.1, cost: { fe: 180 }, desc: 'Great two-hand blade. Heavy swings.' },
   { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. Lost if you fall.' },
+  { id: 'warhammer', name: "Thane's Warhammer", dmg: 88, cd: 0.92, range: 3.8, arc: 0, cost: { au: 70 }, desc: 'The strongest weapon gold can buy. Slow, wide, crushing blows.' },
 ];
 export const SHIELDS = [
   { id: 'shield0', name: 'Wooden Targe', block: 0.5 },
@@ -23,6 +24,7 @@ export const ARMORS = [
   { id: 'armor1', name: 'Leather Jack', red: 0.14, cost: { fe: 50 }, desc: 'Take 14% less damage.' },
   { id: 'armor2', name: 'Chainmail Hauberk', red: 0.27, cost: { fe: 120 }, desc: 'Take 27% less damage.' },
   { id: 'armor3', name: "Knight's Plate", red: 0.4, cost: { fe: 250 }, desc: 'Take 40% less damage.' },
+  { id: 'armor4', name: 'Heavy Armor', red: 0.52, cost: { au: 80 }, desc: 'Take 52% less damage. The thickest plate in the glen.' },
 ];
 export const RANGED = [
   null,
@@ -50,11 +52,14 @@ export const TEAMUP = {
   damage: { name: 'Kelpie-honed Edges', cost: [4, 7, 11], cur: 'pe', desc: 'All player weapons deal +12% damage per level.' },
   hearth: { name: 'Hearth Blessing', cost: [3, 5, 8], cur: 'pe', desc: 'Teammates heal +4 health/s per level inside the castle.' },
   pillar: { name: 'Gate-tower Archers', cost: [3, 5, 8], cur: 'pe', desc: 'One more archer on each of the two gate towers.' },
-  forge: { name: 'Bellows of the Deep', cost: [4, 6, 9], cur: 'pe', desc: 'Forge makes 40% more iron and gold per level.' },
-  mdmg: { name: 'Sharpened Spears', cost: [12, 22, 36], cur: 'au', desc: 'Minions deal +20% damage per level.' },
-  mhp: { name: 'Clan Mail', cost: [12, 22, 36], cur: 'au', desc: 'Minions gain +20% health per level.' },
-  mwave: { name: 'Muster the Clan', cost: [18, 32, 48], cur: 'au', desc: 'Each wave brings +2 warriors (and an archer on levels 2 and 3).' },
+  forge: { name: 'Bellows of the Deep', cost: [4, 6, 9, 14], cur: 'pe', desc: 'Your forge is at its best: more iron and gold, plus pearls and runes.', levels: [
+    'Level 1: your forge makes 80% more iron.', 'Level 2: your forge makes twice the gold.', 'Level 3: your forge also makes a pearl every 40 seconds.', 'Level 4: a pearl every 20 seconds, and a rune every 60 seconds.'] },
+  mdmg: { name: 'Sharpened Spears', cost: [3, 5, 8], cur: 'pe', desc: 'Minions deal +20% damage per level.' },
+  mhp: { name: 'Clan Mail', cost: [3, 5, 8], cur: 'pe', desc: 'Minions gain +20% health per level.' },
+  mwave: { name: 'Muster the Clan', cost: [4, 7, 11], cur: 'pe', desc: 'Each wave brings +2 warriors (and an archer on levels 2 and 3).' },
 };
+/** What each forge level does: iron and gold are multipliers, pearl and rune are seconds apiece (0 = none), cap is how many can lie waiting. */
+export const FORGE = { iron: [1, 1.8, 1.8, 1.8, 1.8], gold: [1, 1, 2, 2, 2], pearl: [0, 0, 0, 40, 20], rune: [0, 0, 0, 0, 60], cap: { fe: 140, au: 30, pe: 10, ru: 6 } };
 export const SIEGE = {
   ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rolls to the gate and pounds it.' },
   catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Stops short of the moat and hurls boulders at gates.' },
