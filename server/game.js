@@ -1,6 +1,6 @@
 import { CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, GEN_EVERY, SURGE, FORGE } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -649,12 +649,12 @@ export class Game {
     const o = { id: this.nextId++, c: ev.cur, x, y: terrain(x, z) + 0.9, z, until: this.time + 180 };
     this.pickups.push(o); this.emit({ e: 'pk+', id: o.id, c: o.c, x: r2(x), y: r2(o.y), z: r2(z) });
   }
-  /** One pearl (from the start) and one rune (from 10:00) every 30 s, and now and then a surge nobody sees coming. */
+  /** A pearl every 30 s from the start, a rune every 45 s from 10:00, and now and then a surge nobody sees coming. */
   stepGens() {
     const t = this.time;
     GENS.forEach((ev, i) => {
       const S = this.gens[i];
-      if (t >= S.next) { S.next += GEN_EVERY; this.spawnOrb(ev); }
+      if (t >= S.next) { S.next += ev.every; this.spawnOrb(ev); }
       if (t >= S.surgeAt) { S.surgeAt = t + between(SURGE.gap); S.left = SURGE.count; S.drip = t; S.on = true; this.emit({ e: 'surge', i, on: 1 }); }
       if (S.left > 0 && t >= S.drip) { S.left--; S.drip += SURGE.over / SURGE.count; this.spawnOrb(ev); }
       if (S.on && !S.left && t > S.drip + 8) { S.on = false; this.emit({ e: 'surge', i, on: 0 }); }

@@ -52,7 +52,7 @@ export const TEAMUP = {
   damage: { name: 'Kelpie-honed Edges', cost: [4, 7, 11], cur: 'pe', desc: 'All player weapons deal +12% damage per level.' },
   hearth: { name: 'Hearth Blessing', cost: [3, 5, 8], cur: 'pe', desc: 'Teammates heal +4 health/s per level inside the castle.' },
   pillar: { name: 'Gate-tower Archers', cost: [3, 5, 8], cur: 'pe', desc: 'One more archer on each of the two gate towers.' },
-  forge: { name: 'Bellows of the Deep', cost: [4, 6, 9, 14], cur: 'pe', desc: 'Your forge is at its best: more iron and gold, plus pearls and runes.', levels: [
+  forge: { name: 'Bellows of the Deep', cost: [4, 8, 12, 16], cur: 'pe', desc: 'Your forge is at its best: more iron and gold, plus pearls and runes.', levels: [
     'Level 1: your forge makes 80% more iron.', 'Level 2: your forge makes twice the gold.', 'Level 3: your forge also makes a pearl every 40 seconds.', 'Level 4: a pearl every 20 seconds, and a rune every 60 seconds.'] },
   mdmg: { name: 'Sharpened Spears', cost: [3, 5, 8], cur: 'pe', desc: 'Minions deal +20% damage per level.' },
   mhp: { name: 'Clan Mail', cost: [3, 5, 8], cur: 'pe', desc: 'Minions gain +20% health per level.' },
@@ -81,10 +81,11 @@ export const UNITS = [
 export const PLAYER_HP = 150;
 /** Warriors and archers barely scratch players, however upgraded they are. */
 export const MINION_VS_PLAYER = 1.5;
-/** Treasure isles: one pearl or rune every GEN_EVERY seconds, plus surges that come at random and without warning. */
-export const GEN_EVERY = 30;
+/** Treasure isles: one pearl or rune every `every` seconds from `from` on, plus surges that come at random and without warning. */
 export const GENS = [
-  { side: 0, from: 0, cur: 'pe', word: 'pearl', isle: 'west' },
-  { side: 1, from: 600, cur: 'ru', word: 'rune', isle: 'east' },
+  { side: 0, from: 0, every: 30, cur: 'pe', word: 'pearl', isle: 'west' },
+  { side: 1, from: 600, every: 45, cur: 'ru', word: 'rune', isle: 'east' },
 ];
+/** Seconds until an isle's next regular spawn at match time t. */
+export const nextSpawn = (ev, t) => (t < ev.from ? ev.from - t : ev.every - ((t - ev.from) % ev.every));
 export const SURGE = { count: 10, over: 14, first: [60, 240], gap: [150, 330] };

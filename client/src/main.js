@@ -5,11 +5,11 @@ import { Crowd, Hero, merchant, itemGeo, humanParts, siegeGeo } from './chars.js
 import { uTime, TEAM, toon, outlineMat, inked, Geo } from './toon.js';
 import { FX } from './fx.js';
 import { Net } from './net.js';
-import { UI, load, save } from './ui.js';
+import { clock, UI, load, save } from './ui.js';
 import { initAudio, play, setVolume, setEar } from './audio.js';
 import { stepPlayer, newBody, solidAt, K } from '../../shared/physics.js';
-import { points, terrain, toD, TEAM_SIGN, ISLE_X, G as CG, castles } from '../../shared/map.js';
-import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, FORGE, PLAYER_HP } from '../../shared/items.js';
+import { points, terrain, toD, TEAM_SIGN, ISLE_X, ISLE_R, G as CG, castles } from '../../shared/map.js';
+import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, nextSpawn, FORGE, PLAYER_HP } from '../../shared/items.js';
 
 const DT = 1 / 30, $ = (id) => document.getElementById(id), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** The player's own hotbar order: which item (1 blade ... 7 haggis) sits on each key. Falls back to the standard order if what was saved is not all seven. */
@@ -322,6 +322,12 @@ function overlay(n, dt) {
     const clear = (up) => { const Y = y + up, L = Math.hypot(x, Y, z); for (let s = 0.5; s < L - 2.4; s += 0.4) if (solidAt(cp.x + x / L * s, cp.y + Y / L * s, cp.z + z / L * s)) return false; return true; }; if (!clear(1.1) && !clear(0)) return; // any part of the gun in plain sight
     const q = scr(k.x, k.y + 3.6, k.z); if (!q) return; const py = Math.max(VH / 2 - 78, q[1]); text(`Cannon ${Math.ceil(hp / mx * 100)}%`, q[0], py - 9, '700 16px Alegreya', '#fff'); bar(q[0], py, 120, 9, hp / mx, TEAM[t].css);
   });
+  // on a treasure isle: a countdown to the next pearl or rune, floating over the statue
+  for (const ev of GENS) {
+    const x = ev.side ? ISLE_X : -ISLE_X; if (Math.hypot(b.x - x, b.z) > ISLE_R + 2) continue;
+    const q = scr(x, 7.4, 0); if (!q) continue; const t = Math.max(0, S.time), left = clock(Math.ceil(nextSpawn(ev, t))), y = clamp(q[1], 190, VH - 190), c = ev.side ? '#d9b8ff' : '#8ff0ff';
+    text(t < ev.from ? `${ev.word === 'rune' ? 'Runes' : 'Pearls'} will begin spawning in` : `Next ${ev.word} in`, q[0], y - 30, '700 18px Alegreya', '#fff', 5); text(left, q[0], y, '700 32px Alegreya', c, 6);
+  }
   for (let i = S.nums.length - 1; i >= 0; i--) { const m = S.nums[i]; m.t += dt; if (m.t > 0.9) { S.nums.splice(i, 1); continue; } const q = scr(m.x, m.y, m.z); if (!q) continue; ox.globalAlpha = Math.min(1, (0.9 - m.t) * 3); const s = m.t < 0.1 ? 1.5 - m.t * 5 : 1; text(m.n, q[0] + (m.k === 'cannon' ? 92 : 0) + m.dx * Math.min(1, m.t * 2.5), q[1] - 34 * Math.sqrt(m.t), `700 ${Math.round((m.kill ? 27 : 21) * s)}px Alegreya`, m.k === 'im' ? '#cfd6df' : m.kill ? '#ffcf4a' : m.k === 'gate' || m.k === 'throne' || m.k === 'cannon' ? '#ffd9a8' : '#fff', 5); ox.globalAlpha = 1; }
   if (S.gotN) S.gotN = S.gotN.filter((g, i) => { g.t += dt; ox.globalAlpha = clamp((1.3 - g.t) * 2, 0, 1); text(`+${g.n} ${({ fe: 'iron', au: 'gold', pe: 'pearl', ru: 'rune' })[g.c]}`, VW / 2 + 92, VH / 2 + 10 + i * 20 - g.t * 12, '700 17px Alegreya', ({ fe: '#dfe6ee', au: '#ffd86a', pe: '#8ff0ff', ru: '#d9b8ff' })[g.c]); ox.globalAlpha = 1; return g.t < 1.3; });
 }
