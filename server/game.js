@@ -261,7 +261,6 @@ export class Game {
     } else if (v.kind === 'prop') { v.hp -= dmg; if (v.hp <= 0) this.removeProp(v); }
     else {
       if (v.kind === 'throne' && this.teams[v.team].gates[1].hp > 0) return;
-      if (v.kind === 'cannon') v.scarred = true; // its health bar can be seen from now on
       if (v.kind !== 'cannon') dmg *= this.frost; // winter never softens the cannons
       else if (o.pick) dmg = Math.min(dmg, v.max / MIN_PICK_HITS);
       v.hp -= dmg; v.lastHit = this.time; if (byP) byP.gd += dmg;
@@ -710,6 +709,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), surge: this.gens.map((s) => (s.on ? 1 : 0)) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), surge: this.gens.map((s) => (s.on ? 1 : 0)) };
   }
 }

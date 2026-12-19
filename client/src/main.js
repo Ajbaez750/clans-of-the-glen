@@ -85,7 +85,7 @@ function msg(o) {
   }
 }
 function startMatch(o) {
-  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.surge = o.surge; S.scar = o.scar; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
+  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.surge = o.surge; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
   for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; g.hit = -9; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.recoil = k.pitch = 0; k.aimed = -99; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
   S.surge.forEach((u, i) => (W.isle[i].on = !!u)); ui.game(); initAudio(); play('pipes'); lock();
 }
@@ -301,7 +301,7 @@ function game(n, dt) {
   }
   cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
   S.prompt = me && me.alive ? (atChest() && !ui.open ? '<kbd>E</kbd> Open the clan chest' : nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
-  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt }); } }
+  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt }); } }
 }
 
 // ---------------------------------------------------------------- 2D overlay: names, health, damage numbers
@@ -313,10 +313,10 @@ function overlay(n, dt) {
   for (const u of S.units.values()) { const big = u.type >= 2 && u.type < 7, d = Math.hypot(u.x - b.x, u.z - b.z); if (!(big && d < 90) && !(d < 24 && (u.hurt > 0 || d < 8))) continue; const p = scr(u.x, u.y + UNITS[u.type].h * (u.type === 2 ? 1.25 : u.type === 3 ? 1.15 : 1) + 0.35, u.z); if (!p) continue; const c = TEAM[u.team].css; if (big) { bar(p[0], p[1], 92, 7, u.hp, c); text(['', '', 'Fomorian Giant', 'Glen Troll', 'Cù-Sìth', 'Battering Ram', 'Catapult'][u.type], p[0], p[1] - 7, '700 14px Alegreya', '#fff'); } else bar(p[0], p[1], 30, 3.5, u.hp, c); }
   for (const p of S.players.values()) { if (p.id === S.you || !p.alive) continue; const d = Math.hypot(p.x - b.x, p.z - b.z), ally = p.team === S.myTeam; if (d > (ally ? 120 : 38)) continue; if (!ally && d > 7) { // names do not shine through walls
       let hid = false; const N = Math.ceil(d / 0.7); for (let i = 1; i < N; i++) { const t = i / N; if (solidAt(lerp(b.x, p.x, t), lerp(b.y + 1.6, p.y + 1.6, t), lerp(b.z, p.z, t))) { hid = true; break; } } if (hid) continue; } const q = scr(p.x, p.y + 2.35, p.z); if (!q) continue; text(p.name, q[0], q[1] - 6, '700 15px Alegreya', TEAM[p.team].css); bar(q[0], q[1], 50, 5, p.hp / PLAYER_HP, TEAM[p.team].css); }
-  // cannon health: shown once a cannon has been hit for the first time, and only while the crosshair is on it
+  // cannon health, either clan's, hurt or whole: shown while the crosshair is on the cannon
   const cp = cam.position, cd = v.set(0, 0, -1).applyQuaternion(cam.quaternion).clone();
   for (const t of [0, 1]) points[t].cannons.forEach((k, i) => {
-    const hp = S.g[t][3 + i], mx = S.max[t][3 + i]; if (hp < mx) S.scar[t][i] = 1; if (!S.scar[t][i] || hp <= 0) return;
+    const hp = S.g[t][3 + i], mx = S.max[t][3 + i]; if (hp <= 0) return;
     const x = k.x - cp.x, y = k.y + 1.3 - cp.y, z = k.z - cp.z, along = x * cd.x + y * cd.y + z * cd.z; if (along < 1 || along > 130) return;
     if (Math.hypot(x - cd.x * along, y - cd.y * along, z - cd.z * along) > 1.9 + along * 0.012) return;
     const clear = (up) => { const Y = y + up, L = Math.hypot(x, Y, z); for (let s = 0.5; s < L - 2.4; s += 0.4) if (solidAt(cp.x + x / L * s, cp.y + Y / L * s, cp.z + z / L * s)) return false; return true; }; if (!clear(1.1) && !clear(0)) return; // any part of the gun in plain sight

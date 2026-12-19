@@ -18,7 +18,7 @@ export class UI {
     $('menu').addEventListener('input', (e) => { if (e.target.id === 'nm') { save('name', e.target.value); clearTimeout(this.nt); this.nt = setTimeout(() => app.net.send({ t: 'name', name: e.target.value }), 350); } });
     $('menu').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'code') app.act('join'); });
   }
-  sideHtml(t) { return ['Front gate', 'Throne gate', 'Throne'].map((n, i) => `<div><div class="bl"><span>${n}</span><span data-l="${t}"></span></div><div class="bar ${i === 2 ? 'th' : ''}"><i data-g="${t}"></i></div></div>`).join('') + `<div class="pips" title="Cannon turrets: front pair, then throne pair">${[0, 1, 2, 3].map(() => `<s><i data-g="${t}"></i></s>`).join('')}</div>`; }
+  sideHtml(t) { return ['Front gate', 'Throne gate', 'Throne'].map((n, i) => `<div><div class="bl"><span>${n}</span><span data-l="${t}"></span></div><div class="bar ${i === 2 ? 'th' : ''}"><i data-g="${t}"></i></div></div>`).join(''); }
   // ------------------------------------------------ menus
   home(rooms, online) {
     this.view = 'home'; const m = $('menu'); m.hidden = false; $('hud').hidden = true;
@@ -41,7 +41,7 @@ export class UI {
   // ------------------------------------------------ hud
   hud(S) {
     const me = S.me, inv = S.inv; $('clock').firstChild.textContent = S.time < 0 ? Math.ceil(-S.time) : clock(S.time); $('clock').lastChild.textContent = S.time < 0 ? 'to battle' : `wave in ${Math.ceil(30 - (S.time % 30))}s`;
-    for (const t of [0, 1]) { const g = S.g[t], mx = S.max[t]; this.bars[t].g.forEach((el, i) => (el.style.transform = `scaleX(${g[i] / mx[i]})`)); this.bars[t].l.forEach((el, i) => (el.textContent = g[i] > 0 ? Math.ceil((g[i] / mx[i]) * 100) + '%' : i === 2 ? 'Destroyed' : 'Open')); this.bars[t].g.slice(5).forEach((e) => e.parentNode.classList.toggle('off', g[0] > 0)); this.bars[t].g.slice(3).forEach((e, i) => e.parentNode.classList.toggle('hot', t === S.myTeam && S.alarm[i])); }
+    for (const t of [0, 1]) { const g = S.g[t], mx = S.max[t]; this.bars[t].g.forEach((el, i) => (el.style.transform = `scaleX(${g[i] / mx[i]})`)); this.bars[t].l.forEach((el, i) => (el.textContent = g[i] > 0 ? Math.ceil((g[i] / mx[i]) * 100) + '%' : i === 2 ? 'Destroyed' : 'Open')); }
     const hp = Math.max(0, me.hp); $('hp').firstChild.style.transform = `scaleX(${hp / 150})`; $('hp').lastChild.textContent = `${hp} / 150`; $('st').firstChild.style.transform = `scaleX(${me.stam / 100})`; $('st').classList.toggle('tired', !!me.tired);
     const val = { fe: inv.fe, au: inv.au, pe: inv.pe, ru: inv.ru }; for (const c in val) { const el = $('c-' + c), sp = el.lastChild; if (sp.textContent !== String(val[c])) { if (+sp.textContent < val[c]) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } sp.textContent = val[c]; } }
     const items = [[WEAPONS[inv.wep].id, ''], [inv.rng ? RANGED[inv.rng].id : null, inv.rng === 3 ? inv.con.bolts : inv.con.arrows], [inv.pick ? PICKS[inv.pick].id : null, ''], ['bomb', inv.con.bomb], ['wall', inv.con.wall], ['ladder', inv.con.ladder], ['haggis', inv.con.haggis]];
