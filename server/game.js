@@ -241,7 +241,7 @@ export class Game {
       }
       dmg *= (1 - ARMORS[v.arm].red) * (1 - 0.08 * this.teams[v.team].up.armor);
       v.hp -= dmg; if (v.pull > 0 && dmg > 0) { v.pull = 0; v.pulling = false; this.emit({ e: 'pull', id: v.id, on: 0 }); this.emit({ e: 'toast', to: v.id, m: 'You were hit. The sword slips back into the stone.', bad: 1 }); }
-      if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; }
+      if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; if (dmg > 0) this.avenge(v, byP); }
       if (o.melee && sp && !(src.kind === 'u' && src.type <= ARCHER)) { const dx = v.body.x - sp.x, dz = v.body.z - sp.z, l = Math.hypot(dx, dz) || 1, f = o.heavy ? 9 : 4.5; v.body.vx += dx / l * f; v.body.vz += dz / l * f; }
       this.emit({ e: 'hurt', id: v.id, n: Math.round(dmg), by: byP ? byP.id : 0 });
       if (v.hp <= 0) this.killPlayer(v, src, o);
@@ -604,6 +604,13 @@ export class Game {
   }
   /** How far a cannon's forward direction leans toward the gate: front pair only. */
   cannonLean(T, c) { return c.idx < 2 ? Math.sign(c.x * TEAM_SIGN[T.t]) * CANNON.tilt : 0; }
+  /** Can this cannon fire on that player right now? */
+  inSights(T, c, p) { return p.alive && !(p.invuln > 0) && this.players.get(p.id) === p && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true); }
+  /** Whoever hurts a player in range of that clan's cannons draws their fire, whatever they were shooting at. */
+  avenge(victim, by) {
+    const T = this.teams[victim.team]; if (by.team === victim.team) return;
+    for (const c of T.cannons) if (c.hp > 0 && (c.idx < 2 || T.gates[0].hp <= 0) && this.inSights(T, c, by)) c.focus = by;
+  }
   stepCannons() {
     for (const T of this.teams) for (const c of T.cannons) {
       if (c.hp <= 0) continue;
@@ -611,11 +618,13 @@ export class Game {
       const inner = c.idx >= 2; c.active = !inner || T.gates[0].hp <= 0;
       c.cd -= DT; if (!c.active || c.cd > 0) continue;
       c.cd = 0.25;
-      // warriors first; players only once no enemy minion is left in reach
+      // once on a player, stay on them until they die or get away; otherwise warriors first, and players only when no minion is in reach
       let best = null, bd = 1e9;
-      for (const u of this.units) if (u.team !== T.t && u.hp > 0 && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
+      if (c.focus && !this.inSights(T, c, c.focus)) c.focus = null;
+      if (c.focus) { best = c.focus; bd = dist2(best.body, c); }
+      else for (const u of this.units) if (u.team !== T.t && u.hp > 0 && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
       if (!best) for (const p of this.players.values()) if (p.team !== T.t && p.alive && !(p.invuln > 0) && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true)) { const d = dist2(p.body, c); if (d < bd) { bd = d; best = p; } }
-      if (!best) continue;
+      if (!best) continue; if (best.kind === 'p') c.focus = best;
       // the ball follows whoever it was fired at; only the back pair also bursts
       const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
       const ahead = (T.t ? Math.PI : 0) + this.cannonLean(T, c), turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
