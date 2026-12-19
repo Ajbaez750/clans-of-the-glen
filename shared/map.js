@@ -45,8 +45,8 @@ export const STAIRS = [[-23, 12, -1], [23, 37.5, 1]];
 // cannon mounts: the front pair at the front edge of their towers on the gate side, the back pair at the courtyard edge. Each turns through
 // 180 degrees; the front pair's half-circle leans a little (tilt) toward the gate, so the ground right before it stays covered
 export const CANNON = { x: 31.6, d: -5, x2: 33.7, d2: 48.6, tilt: 0.23 };
-// the clan chest stands beside the merchant's stall
-export const CHEST = { x: 10.2, d: 27.4 };
+// the clan chest stands against the end of the merchant's counter, its front to the middle of the courtyard
+export const CHEST = { x: 10.5, d: 25.1 };
 export const BUTTRESS_D = [15, 30];
 export const castles = [null, null];
 export const midStatics = [];
@@ -119,7 +119,7 @@ function buildCastle(t) {
   // throne dais
   box(-5, 5, 65.5, 73.5, 0, 0.3, 'dais'); box(-4, 4, 66.6, 73.5, 0.3, 0.6, 'dais'); box(-3, 3, 67.7, 73.5, 0.6, 0.9, 'dais');
   // courtyard props
-  box(CHEST.x - 1.4, CHEST.x + 1.4, CHEST.d - 0.85, CHEST.d + 0.85, 0, 1.4, 'chest');
+  box(CHEST.x - 0.85, CHEST.x + 0.85, CHEST.d - 1.4, CHEST.d + 1.4, 0, 1.4, 'chest');
   box(12, 17, 24, 27, 0, 1.15, 'stall'); box(-17.2, -13.6, 29.2, 32.2, 0, 1.0, 'forge');
   box(-19.6, -17.4, 28.8, 32.6, 0, 4.5, 'chimney');
   cyl(13, 10.5, 1.4, 0, 1.0, 'well');
@@ -130,7 +130,7 @@ function buildCastle(t) {
   castles[t] = list;
   const at = (x, d, y) => (y === undefined ? { x: x * s, z: toZ(t, d) } : { x: x * s, y, z: toZ(t, d) });
   points[t] = {
-    chest: at(CHEST.x, CHEST.d - 1.5), merchant: at(14.5, 28), shop: at(14.5, 23), forge: at(-13.2, 27.6), spawn: at(0, 34),
+    chest: at(CHEST.x - 1.5, CHEST.d), merchant: at(14.5, 28), shop: at(14.5, 23), forge: at(-13.2, 27.6), spawn: at(0, 34),
     gates: [{ x0: -4, x1: 4, z0: Math.min(toZ(t, 1.6), toZ(t, 2.8)), z1: Math.max(toZ(t, 1.6), toZ(t, 2.8)), y0: 0, y1: 7, x: 0, z: toZ(t, 1.6), team: t, gate: 0 },
             { x0: -3.5, x1: 3.5, z0: Math.min(toZ(t, 48.3), toZ(t, 49.2)), z1: Math.max(toZ(t, 48.3), toZ(t, 49.2)), y0: 0, y1: 6.5, x: 0, z: toZ(t, 48.3), team: t, gate: 1 }],
     throne: { x: 0, y: 0.9, z: toZ(t, 70.3) },
