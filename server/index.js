@@ -18,7 +18,7 @@ const files = new Map();
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, f.name), url = base + f.name;
     if (f.isDirectory()) { load(full, url + '/'); continue; }
-    const raw = fs.readFileSync(full), ext = path.extname(f.name), text = ['.html', '.js', '.css', '.svg', '.json'].includes(ext);
+    const raw = fs.readFileSync(full), ext = path.extname(f.name), text = ['.html', '.js', '.css', '.svg', '.json', '.bin'].includes(ext);
     files.set(url, { raw, gz: text ? zlib.gzipSync(raw, { level: 9 }) : null, type: TYPES[ext] || 'application/octet-stream', etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"' });
   }
 })(ROOT, '/');

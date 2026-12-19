@@ -1,6 +1,6 @@
 import { SWORD_X, swordBox, CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, SWORD, WINTER } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, ROLL, SWORD, WINTER } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -502,6 +502,7 @@ export class Game {
     if (u.wind) { u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
     u.think -= DT;
     if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
+    if (u.type === GOLEM && this.stepRoll(u, s)) return;
     if (u.type === GOLEM && u.cd <= 0 && !(u.struct && u.struct.hp > 0)) { const f = this.crushable(u); if (f) { const q = f.body || f; u.face = Math.atan2(u.x - q.x, u.z - q.z); return this.unitAttack(u, f, s); } }
     let t = u.tgt;
     if (t && (t.hp <= 0 || t.alive === false)) { t = u.tgt = null; u.think = 0; }
@@ -517,6 +518,18 @@ export class Game {
     } else if (s.speed) { const g = this.goal(u); if (g) this.walk(u, g[0], g[1], s); }
     if (u.face !== undefined) { let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * (s.r > 1 ? 4 : 10)); }
     if (s.speed) u.y = this.unitY(u);
+  }
+  /** Too big for a doorway, the golem curls into a boulder before an open one, rolls through and stands up again. True while it is busy with that. */
+  stepRoll(u, s) {
+    const t = u.z > 0 ? 0 : 1, d = toD(t, u.z), i = ROLL.doors.findIndex(([a, b]) => d > a && d < b), g = this.teams[t].gates[i], way = u.struct && u.struct.hp > 0 ? null : this.goal(u);
+    const want = !!(way && g && (t === u.team || g.hp <= 0) && Math.abs(u.x) < 9 && (Math.sign(way[1] - u.z) === Math.sign(toZ(t, ROLL.doors[i][u.team === t ? 0 : 1]) - u.z)));
+    if (u.rollT > 0) { u.rollT -= DT; return true; }
+    if (want !== !!u.roll) { u.roll = want ? 1 : 0; u.rollT = ROLL.fold; u.crushT = 0; u.st = 0; return true; }
+    if (!u.roll) return false;
+    this.walk(u, Math.abs(u.x) > 0.3 ? u.x * 0.5 : 0, u.z + Math.sign(way[1] - u.z) * 3, { ...s, speed: ROLL.speed }); u.y = this.unitY(u);
+    { let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * 6); }
+    u.crushT -= DT; if (u.crushT <= 0) { u.crushT = 0.3; this.splash(u, u.x, u.y, u.z, ROLL.r, ROLL.dmg, 'golem'); }
+    return true;
   }
   /** The golem never stops for anyone, but when its arms are ready it brings them down on whoever is closest. */
   crushable(u) {
@@ -729,7 +742,7 @@ export class Game {
     const U = this.units, b = Buffer.allocUnsafe(6 + U.length * 14);
     b.writeUInt8(1, 0); b.writeUInt32LE(this.tick, 1); b.writeUInt8(U.length, 5); let o = 6;
     for (const u of U) {
-      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5), o + 2);
+      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5) | (u.roll ? 128 : 0), o + 2);
       b.writeInt16LE(Math.round(u.x * 100), o + 3); b.writeInt16LE(Math.round(u.y * 100), o + 5); b.writeInt16LE(Math.round(u.z * 100), o + 7);
       b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9); b.writeUInt8(Math.max(1, Math.round(u.hp / u.max * 255)), o + 10);
       b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(0, o + 13); o += 14;

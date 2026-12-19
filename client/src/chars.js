@@ -1,12 +1,12 @@
 // Everyone who fights in the glen: figures are ten jointed parts posed procedurally.
 import * as THREE from 'three';
+import { Golems, golemStill, SIZE } from './golem.js';
 import { Geo, toon, inked, outlineMat, TEAM, shade, mixc, GRAD, uTime } from './toon.js';
 
 const M4 = THREE.Matrix4, V = THREE.Vector3;
 const SKIN = [0xf2c39c, 0xe9b48c, 0xd69a70, 0xf6cfae], HAIR = [0xb5482a, 0x3a2a24, 0xd98a3a, 0x6b3d28, 0xe8c27a, 0x23202c];
 export const HUMAN = { hip: 0.88, torso: 0.56, shX: 0.25, shY: 0.5, ua: 0.28, la: 0.27, ul: 0.43, hipX: 0.11, head: 0.6 };
 const GIANT_D = { hip: 0.80, torso: 0.66, shX: 0.43, shY: 0.6, ua: 0.4, la: 0.42, ul: 0.38, hipX: 0.19, head: 0.7 };
-const GOLEM_D = { hip: 0.74, torso: 0.8, shX: 0.56, shY: 0.74, ua: 0.5, la: 0.48, ul: 0.44, hipX: 0.3, hipZ: 0.14, head: 0.86 };
 const TROLL_D = { hip: 0.66, torso: 0.74, shX: 0.5, shY: 0.62, ua: 0.44, la: 0.46, ul: 0.3, hipX: 0.25, head: 0.66 };
 
 // ---------------------------------------------------------------- skeleton
@@ -19,8 +19,8 @@ export function solve(D, p, root, out) {
   joint(out[2], t, -D.shX, D.shY, 0, p.aL, p.aLy, -p.aLz); joint(out[3], out[2], 0, -D.ua, 0, p.eL, 0, 0);
   joint(out[4], t, D.shX, D.shY, 0, p.aR, p.aRy, -p.aRz); joint(out[5], out[4], 0, -D.ua, 0, p.eR, 0, 0);
   const h = joint(tA, root, 0, D.hip + p.y, 0, 0, p.twist * 0.25, 0);
-  joint(out[6], h, -D.hipX, 0, D.hipZ || 0, p.lL, 0, -p.lLz); joint(out[7], out[6], 0, -D.ul, 0, -p.kL, 0, 0);
-  joint(out[8], h, D.hipX, 0, D.hipZ || 0, p.lR, 0, -p.lRz); joint(out[9], out[8], 0, -D.ul, 0, -p.kR, 0, 0);
+  joint(out[6], h, -D.hipX, 0, 0, p.lL, 0, -p.lLz); joint(out[7], out[6], 0, -D.ul, 0, -p.kL, 0, 0);
+  joint(out[8], h, D.hipX, 0, 0, p.lR, 0, -p.lRz); joint(out[9], out[8], 0, -D.ul, 0, -p.kR, 0, 0);
   return out;
 }
 const ease = (t) => t * t * (3 - 2 * t), clamp01 = (t) => Math.max(0, Math.min(1, t)), mix = (a, b, t) => a + (b - a) * t;
@@ -49,20 +49,6 @@ export function poseHuman(p, s) {
     else if (a === 8) { p.aR = 1.2; p.eR = 1.9 + Math.sin(at * 30) * 0.12; p.aRy = 0.5; p.hx = -0.15; }
   }
   if (s.stun) { p.lean = -0.25; p.hx = 0.5; p.roll = Math.sin(t * 9) * 0.1; p.aL = -0.4; p.aR = -0.4; p.kL = p.kR = 0.4; p.y -= 0.06; }
-  return p;
-}
-/** The golem walks on its fists like a great ape, then rears up on its hind legs and brings both down. duck (0..1): how far it crouches under an arch. */
-export function poseGolem(p, s, duck) {
-  const m = clamp01(s.spd / 0.9), S = Math.sin(s.ph), C = Math.cos(s.ph), br = Math.sin(s.t * 1.1 + s.seed), L = 0.8 + duck * 0.45;
-  // opposite hand and foot move together; each fist is lifted, swung and planted
-  const lift = (c) => Math.max(0, c) * m; p.y = Math.abs(S) * 0.03 * m + br * 0.008 - duck * 0.2; p.lean = L + br * 0.02; p.twist = S * 0.13 * m; p.roll = S * 0.06 * m; p.hx = -0.12 + br * 0.03; p.hy = Math.sin(s.t * 0.5 + s.seed) * 0.22 * (1 - m);
-  // hind legs: haunches thrust out behind, shins dropping from them, feet planted wide
-  p.lL = S * 0.27 * m - 0.6 - duck * 0.6; p.lR = -S * 0.27 * m - 0.6 - duck * 0.6; p.kL = p.lL + 0.3 + (lift(-S) * 0.22 + lift(C) * 0.3); p.kR = p.lR + 0.3 + (lift(S) * 0.22 + lift(-C) * 0.3); p.lLz = 0.26 * (1 - duck * 0.7); p.lRz = -p.lLz;
-  p.aL = L - 0.2 + (0.1 - S * 0.36) * m - duck * 0.95; p.aR = L - 0.2 + (0.1 + S * 0.36) * m - duck * 0.95; p.eL = 0.34 + lift(-C) * 0.5 + duck * 1.35; p.eR = 0.34 + lift(C) * 0.5 + duck * 1.35; p.aLz = 0.2; p.aRz = -0.2; p.aLy = p.aRy = 0; p.wr = p.block = p.bow = 0;
-  if (s.anim) {
-    const at = s.at, w = 0.5, h = 0.66, go = (a, b, base) => strike(at, a, b, base, w, h);
-    p.lean = go(-0.2, 0.97, L); p.aL = p.aR = go(3.0, 0.93, L - 0.2); p.eL = p.eR = go(0.35, 0.56, 0.34); p.aLz = go(0.3, 0.06, 0.2); p.aRz = -p.aLz; p.y += go(0.1, 0.02, 0); p.lL = p.lR = go(-0.2, -0.68, -0.6); p.kL = p.kR = p.lL + 0.3; p.hx = go(0.08, -0.3, -0.12); p.twist = p.roll = p.hy = 0;
-  }
   return p;
 }
 /** Giants and trolls: slow, heavy, two-handed ground blows. */
@@ -135,58 +121,6 @@ function trollParts(team) {
   return P.map((g) => g.build());
 }
 
-/** A weathered boulder: an icosphere knocked out of true, the same way every time, with hard facets. */
-const craggy = new Map();
-function boulder(seed, d = 1) {
-  const key = seed + '_' + d; if (craggy.has(key)) return craggy.get(key); const g = new THREE.IcosahedronGeometry(1, d), P = g.attributes.position, v = new V();
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const h = Math.abs(Math.sin(Math.round(v.x * 50) * 12.99 + Math.round(v.y * 50) * 78.23 + Math.round(v.z * 50) * 37.72 + seed * 9.17) * 43758.55) % 1, flat = Math.min(1, 0.9 / Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) * 0.98); v.multiplyScalar((0.82 + h * 0.3) * (0.55 + 0.45 * flat)); P.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals(); craggy.set(key, g); return g;
-}
-/** Glen Golem, an original: a hillside that woke up. Granite boulders for muscle, moss in every seam, Pictish rings cut into its arms that burn in the clan's colour, and a whole glen still growing on its back. */
-function golemParts(team) {
-  const tc = TEAM[team], P = Array.from({ length: 10 }, () => new Geo()), [T, H, aL, fL, aR, fR, uL, lL, uR, lR] = P, rnd = (n) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1, GR = [0x8a8b80, 0x9c9a8b, 0x7c7f78, 0xa7a393, 0x86857a], MO = 0x7d9a3c, MO2 = 0xb4cc58, DK = 0x35362f, F = 0xffa52e, F2 = 0xfff0a0, GL = tc.light;
-  let sd = 1; const tone = new THREE.Color(), moss = new THREE.Color(MO);
-  // r: size, p: place, sc: stretch, m: how mossy its upper side is (0..1), up: which local axis points at the sky
-  const rock = (g, r, p, sc = [1, 1, 1], m = 0.3, up = [0, 1, 0], still) => { const k = sd++, geo = boulder(k % 23), N = geo.attributes.normal, base = GR[k % 5], R = still ? [0, 0, 0] : [rnd(k) * 6.28, rnd(k + 9) * 6.28, rnd(k + 5) * 6.28], q2 = new THREE.Quaternion().setFromEuler(new THREE.Euler(...R)), nn = new V(); g.add(geo, { p, r: R, s: sc.map((q) => q * r), c: base, cf: (c, i) => { const f = Math.floor(i / 3), h = rnd(f * 3.1 + k); nn.fromBufferAttribute(N, i).applyQuaternion(q2); const sky = nn.x * up[0] + nn.y * up[1] + nn.z * up[2]; c.copy(tone.set(base)).multiplyScalar(0.84 + h * 0.2 + sky * 0.2 + (k % 3) * 0.05); if (sky > 0.35 && h < m * (0.5 + sky)) c.lerp(moss, 0.8); } }); };
-  const spiral = (g, p, r, size) => { const a = []; for (let i = 0; i <= 16; i++) { const t = i / 16, an = t * 11, q = size * (0.14 + t * 0.86); a.push([Math.cos(an) * q, Math.sin(an) * q, 0]); } const m = new M4().compose(new V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')), new V(1, 1, 1)); g.tube(a.map((q) => new V(...q).applyMatrix4(m).toArray()), size * 0.13, { c: tc.main, c2: GL }, 30, 5); };
-  const U = [0, 0.7, 0.72]; // the sky, seen from the stooped torso
-  // torso: a dark heart with boulders packed round it
-  T.sph(0.5, { p: [0, 0.48, 0], s: [1.1, 1.25, 0.85], c: DK }, 12, 9);
-  rock(T, 0.3, [0.24, 0.6, -0.2], [1.1, 1, 0.9], 0.2, U); rock(T, 0.3, [-0.24, 0.59, -0.2], [1.1, 1, 0.9], 0.2, U); rock(T, 0.3, [0.3, 0.84, 0.08], [1.2, 0.85, 1.1], 0.5, U); rock(T, 0.3, [-0.3, 0.84, 0.08], [1.2, 0.85, 1.1], 0.5, U); rock(T, 0.24, [0.12, 0.36, -0.25], [1, 0.9, 0.8], 0.1, U); rock(T, 0.22, [-0.14, 0.33, -0.25], [1, 0.9, 0.8], 0.1, U); rock(T, 0.24, [0.35, 0.33, -0.08], [1, 1.1, 1.05], 0.2, U); rock(T, 0.24, [-0.35, 0.33, -0.08], [1, 1.1, 1.05], 0.2, U); rock(T, 0.36, [0, 0.12, 0], [1.2, 0.9, 1.0], 0.3, U); rock(T, 0.3, [0.2, -0.04, 0.06], [1, 0.95, 1.1], 0.35, U); rock(T, 0.3, [-0.2, -0.04, 0.06], [1, 0.95, 1.1], 0.35, U); for (const x of [-1, 1]) { rock(T, 0.24, [x * 0.46, 0.58, 0.1], [0.9, 1.1, 1.1], 0.4, U); rock(T, 0.2, [x * 0.43, 0.2, 0.1], [0.9, 1.2, 1.1], 0.4, U); }
-  for (let i = 0; i < 12; i++) { const a = 0.4 + i * 0.47; rock(T, 0.07 + rnd(i) * 0.05, [Math.cos(a) * 0.42, 0.5 + Math.sin(a * 2.3) * 0.32, -0.34 + rnd(i + 3) * 0.12], [1, 1, 1], 0.3, U); }
-  // what grows on it: turf, Scots pines, a rowan, a ring of stones, and flowers everywhere between
-  const G1 = 0x5f9a3c, G2 = 0x9ccc55, gz = (x, y) => 0.27 + 0.3 * Math.sqrt(Math.max(0, 1 - (x / 0.6) ** 2 - ((y - 0.46) / 0.56) ** 2)), grow = (x, y, h, dx = 0) => [[x, y, gz(x, y) - 0.03], [x + dx, y + U[1] * h, gz(x, y) + U[2] * h]], R0 = [0.8, 0, 0];
-  T.sph(0.5, { p: [0, 0.46, 0.22], s: [1.2, 1.14, 0.58], c: 0x5a4230 }, 18, 12); T.sph(0.5, { p: [0, 0.465, 0.265], s: [1.18, 1.12, 0.61], c: G1, c2: G2 }, 18, 12);
-  const blob = (g, r, p, c, c2, fl = 0.55) => g.add(new THREE.IcosahedronGeometry(r, 1), { p, r: R0, s: [1.25, fl, 1.15], c, c2 });
-  const pine = (x, y, h, k) => { const [a, b] = grow(x, y, h, (k % 2 ? 1 : -1) * 0.04); T.tube([a, [(a[0] + b[0]) / 2 + 0.02, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], b], 0.028, { c: 0x8a4e30, c2: 0xc9774a }, 6, 6); for (const [ox, t, r] of [[0, 1.06, 0.15], [0.12, 0.84, 0.11], [-0.12, 0.76, 0.1]]) blob(T, r, [b[0] + ox, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], 0x2f6a3a, 0x68a84c, 0.62); };
-  pine(-0.24, 0.66, 0.5, 0); pine(0.2, 0.78, 0.58, 1); pine(0.34, 0.42, 0.42, 2); pine(-0.34, 0.3, 0.4, 3); { const [a, b] = grow(0.04, 0.12, 0.3); T.tube([a, b], 0.022, { c: 0x6a4a34 }, 4, 5); blob(T, 0.13, b, 0xc8502c, 0xff9a4a, 0.85); }
-  for (let i = 0; i < 7; i++) { const a = i * 0.898, [p0, p1] = grow(-0.02 + Math.cos(a) * 0.14, 0.45 + Math.sin(a) * 0.13, 0.1 + rnd(i) * 0.06); if (i !== 4) T.cyl(0.02, 0.032, 0.17, 5, { p: p0.map((q, k) => (q + p1[k]) / 2), r: R0, c: 0xb9b5a6 }); }
-  const petals = [[0xa765b5, 0xe0a8e8], [0xffffff, 0xfff6d0], [0xf2c230, 0xffec8a], [0xe0506a, 0xff9aa8]];
-  for (let i = 0; i < 64; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 64) * 0.97, x = Math.cos(a) * r * 0.55, y = 0.46 + Math.sin(a) * r * 0.52, z = gz(x, y); if (i % 3) { const f = petals[i % 4]; T.ico(0.024 + rnd(i) * 0.018, 1, { p: [x, y + U[1] * 0.02, z + U[2] * 0.02], c: f[0], c2: f[1] }); } else for (let k = -1; k <= 1; k++) T.cone(0.017, 0.09 + rnd(i + k) * 0.05, 3, { p: [x + k * 0.02, y + U[1] * 0.04, z + U[2] * 0.04], r: [0.8 + k * 0.1, 0, k * 0.3], c: G1, c2: 0xc6e46e }); }
-  for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283; rock(T, 0.1 + rnd(i + 2) * 0.06, [Math.cos(a) * 0.56, 0.47 + Math.sin(a) * 0.54, 0.24 + rnd(i) * 0.06], [1, 1, 1.1], 0.7, U); } for (const [x, y, h] of [[0.3, 0.98, 0.3], [-0.12, 1.04, 0.24], [-0.4, 0.88, 0.22]]) T.cyl(0.03, 0.085, h, 5, { p: [x, y - 0.02 + h * 0.2, 0.3 + h * 0.35], r: [0.95, 0, -x * 0.5], c: 0x8f8e82, c2: 0xb3b0a1 });
-  H.at(0, 0.05, -0.3, 0, 0, 0, 1.12);
-  // head: set low between the shoulders; a shelf of a brow, deep sockets, a broken nose and an anvil of a jaw
-  rock(H, 0.25, [0, 0.14, 0.0], [0.95, 1.0, 1.05], 0.6); H.sph(0.2, { p: [0, 0.07, -0.09], s: [1, 1.05, 0.85], c: DK }, 10, 8); for (const x of [-1, 1]) { H.box(0.2, 0.09, 0.17, { p: [x * 0.095, 0.163, -0.24], r: [0.3, x * 0.12, x * 0.42], c: 0x9c9a8b, c2: 0xb3b0a1 }); H.sph(0.042, { p: [x * 0.098, 0.092, -0.235], s: [1.2, 0.62, 0.7], r: [0, 0, x * 0.4], c: F, c2: F2 }, 9, 7); rock(H, 0.105, [x * 0.155, 0.01, -0.185], [0.9, 1.15, 0.9], 0.1); H.box(0.045, 0.14, 0.07, { p: [x * 0.15, -0.1, -0.215], r: [0.1, 0, x * 0.2], c: 0x7c7f78 }); rock(H, 0.09, [x * 0.215, 0.1, -0.03], [0.6, 1.1, 1], 0.3); }
-  H.shape([[-0.028, 0.07], [0.028, 0.07], [0.052, -0.035], [0.0, -0.055], [-0.052, -0.035]], 0.085, { p: [0, 0.05, -0.265], r: [-0.18, 0, 0], c: 0x9c9a8b, c2: 0xb3b0a1 }); H.box(0.22, 0.045, 0.08, { p: [0, -0.035, -0.245], c: 0x8a8b80 }); H.box(0.19, 0.02, 0.06, { p: [0, -0.068, -0.235], c: 0x1c1b18 }); rock(H, 0.15, [0, -0.145, -0.165], [1.2, 0.62, 0.95], 0.15); H.box(0.24, 0.085, 0.1, { p: [0, -0.125, -0.25], r: [-0.12, 0, 0], c: 0xa7a393, c2: 0x8a8b80 }); for (let i = 0; i < 7; i++) H.ico(0.04 + rnd(i) * 0.025, 1, { p: [(i - 3) * 0.055, 0.33 - Math.abs(i - 3) * 0.018, -0.02 + rnd(i + 4) * 0.08], s: [1.2, 0.7, 1.2], c: MO, c2: MO2 }); spiral(H, [0, 0.27, -0.215], [-0.5, Math.PI, 0], 0.045); H.at();
-  const arm = (u, f, s) => {
-    u.sph(0.2, { p: [0, -0.2, 0], s: [1, 1.5, 1], c: DK }, 10, 8); rock(u, 0.3, [s * 0.1, 0.05, 0], [1.1, 0.95, 1.1], 0.3); rock(u, 0.22, [s * 0.03, -0.24, -0.05], [1, 1.15, 1], 0.2); rock(u, 0.2, [-s * 0.02, -0.27, 0.08], [1, 1.2, 1], 0.2); rock(u, 0.15, [s * 0.15, -0.26, 0.02], [1, 1.2, 1], 0.3); rock(u, 0.18, [0, -0.47, 0.0], [1.1, 0.9, 1.1], 0.4);
-    // a pad of turf on each shoulder: a pine on one, standing stones on the other
-    u.sph(0.28, { p: [s * 0.1, 0.18, 0.01], r: [0, 0, -s * 0.18], s: [1.1, 0.5, 1.1], c: 0x5a4230 }, 14, 8); u.sph(0.28, { p: [s * 0.1, 0.215, 0.01], r: [0, 0, -s * 0.18], s: [1.08, 0.52, 1.08], c: G1, c2: G2 }, 14, 8); for (let i = 0; i < 10; i++) u.cone(0.034, 0.13, 4, { p: [s * 0.1 + Math.cos(i * 0.63) * 0.28, 0.14, 0.01 + Math.sin(i * 0.63) * 0.28], r: [Math.PI, 0, 0], c: G2, c2: G1 }); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.06 + (i % 4) * 0.05, q = petals[i % 4]; u.ico(0.022 + rnd(i) * 0.014, 1, { p: [s * 0.1 + Math.cos(a) * r, 0.355 - r * 0.28, Math.sin(a) * r], c: q[0], c2: q[1] }); }
-    if (s < 0) { u.tube([[-0.1, 0.32, 0.02], [-0.14, 0.5, 0.03], [-0.11, 0.68, 0.02]], 0.026, { c: 0x8a4e30, c2: 0xc9774a }, 6, 6); for (const [x, y, r] of [[-0.11, 0.72, 0.14], [0, 0.59, 0.095], [-0.22, 0.56, 0.1]]) u.add(new THREE.IcosahedronGeometry(r, 1), { p: [x, y, 0.02], s: [1.25, 0.62, 1.15], c: 0x2f6a3a, c2: 0x68a84c }); } else for (const [x, z, h] of [[0.06, -0.06, 0.3], [0.19, 0.04, 0.23], [0.05, 0.12, 0.19]]) u.cyl(0.032, 0.055, h, 5, { p: [x, 0.3 + h / 2, z], r: [0, x * 9, (x - 0.1) * -0.5], c: 0x9c9a8b, c2: 0xb9b5a6 });
-    // forearm: thicker than the body it hangs from, ending in a fist of boulders
-    f.sph(0.22, { p: [0, -0.25, 0], s: [1.1, 1.4, 1.1], c: DK }, 10, 8); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.5; rock(f, 0.175, [Math.cos(a) * 0.12, -0.09, Math.sin(a) * 0.12], [1, 1.15, 1], 0.45); } for (let i = 0; i < 5; i++) { const a = i * 1.257; rock(f, 0.2, [Math.cos(a) * 0.17, -0.29, Math.sin(a) * 0.17], [1, 1.2, 1], 0.35); } rock(f, 0.3, [0, -0.5, 0.01], [1.15, 0.75, 1.1], 0.25);
-    // the fist is turned a quarter: palms face each other, backs of the hands outward, thumbs forward
-    f.at(0, 0, 0, 0, -s * Math.PI / 2, 0);
-    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.165; rock(f, 0.125, [x, -0.5 - Math.abs(i - 1.5) * 0.012, -0.27], [0.85, 1.05, 0.95], 0.45); rock(f, 0.11, [x * 1.02, -0.65, -0.25], [0.85, 0.9, 1], 0.1); } rock(f, 0.125, [-s * 0.31, -0.52, -0.09], [0.8, 1.1, 1.1], 0.2); rock(f, 0.1, [-s * 0.3, -0.63, -0.2], [0.85, 0.9, 1.1], 0.1); f.at();
-    spiral(f, [s * 0.375, -0.28, 0], [0, s * Math.PI / 2, 0], 0.12); spiral(f, [s * 0.06, -0.26, -0.41], [0, 0, 0], 0.1); spiral(u, [s * 0.385, -0.01, 0], [0, s * Math.PI / 2, 0], 0.085); f.torus(0.235, 0.024, { p: [0, 0.015, 0], r: [1.57, 0, 0], c: tc.main }, 6.283, 5, 16);
-  }; arm(aL, fL, -1); arm(aR, fR, 1);
-  const U0 = [0, 1, 0], leg = (u, l, s) => {
-    rock(u, 0.27, [s * 0.02, -0.04, 0], [1, 1.1, 1.1], 0.3); rock(u, 0.23, [s * 0.05, -0.24, 0.02], [1, 1.15, 1.05], 0.35); rock(u, 0.13, [s * 0.16, -0.3, -0.06], [1, 1.1, 1], 0.3); rock(l, 0.2, [0, 0.0, 0.01], [1.05, 1, 1.05], 0.5); rock(l, 0.18, [0.04, -0.17, 0.02], [1, 1.2, 1], 0.3); rock(l, 0.17, [-0.06, -0.18, 0], [1, 1.2, 1], 0.3);
-    l.at(0, -0.3, 0, 0.3, 0, 0); rock(l, 0.22, [0, 0.0, -0.06], [1.1, 0.62, 1.4], 0.4, U0, true); for (const x of [-0.15, 0, 0.15]) rock(l, 0.1, [x, -0.035, -0.32 + Math.abs(x) * 0.3], [0.9, 0.85, 1.2], 0.2, U0, true); l.at();
-  }; leg(uL, lL, -1); leg(uR, lR, 1);
-  return P.map((g) => g.build());
-}
-
 // ---------------------------------------------------------------- weapons (grip at origin, business end towards -z)
 const wcache = {};
 export function itemGeo(k) {
@@ -232,18 +166,18 @@ class Batch {
 const hand = new M4(), off = new M4(), pose = newPose(), mats = ident(), root = new M4(), qy = new THREE.Quaternion(), sc = new V();
 export class Crowd {
   constructor(scene) {
-    this.b = {}; const mk = (k, geos, cap, w) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w)));
+    this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w)));
     for (const t of [0, 1]) {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), 30); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], 40);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
-      mk('golem' + t, golemParts(t), 5, 2); mk('h' + t, houndParts(t), 6, 1.2); mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
+      mk('h' + t, houndParts(t), 6, 1.2); mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
     }
   }
   /** u: {type, team, x,y,z,yaw, spd, ph, at, st, id, die(0..1), climb} */
   draw(u, t) {
     const T = u.team, ty = u.type; qy.setFromEuler(e.set(u.die ? -u.die * 1.5 : 0, u.yaw, 0, 'YXZ'));
-    const S = ty === 8 ? 5.5 : ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
+    const S = ty === 8 ? SIZE : ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
     const s = { spd: u.spd, ph: u.ph, t: t + u.id, seed: u.id % 7, anim: 0, at: u.at, climb: u.climb };
     if (ty <= 1 || ty === 7) {
       const ar = ty !== 0, v = (u.id >> 1) & 1; s.bowHeld = ar; if (u.st && ar) s.aim = 1; if (u.st && !ar) s.anim = [10, 3, 2][u.id % 3]; poseHuman(pose, s); if (!ar && !u.st) { pose.aR = 0.75 + pose.aR * 0.3; pose.eR = 0.75; pose.wr = 0; }
@@ -253,9 +187,9 @@ export class Crowd {
     } else if (ty === 2 || ty === 3) {
       s.anim = u.st; poseBrute(pose, s, ty === 3); const D = ty === 2 ? GIANT_D : TROLL_D; solve(D, pose, root, mats); const B = this.b[(ty === 2 ? 'g' : 't') + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
       weaponMat(mats, pose, D.la, off); this.b[(ty === 2 ? 'maul' : 'club') + T][0].push(off);
-    } else if (ty === 8) { s.anim = u.st; poseGolem(pose, s, u.duck || 0); solve(GOLEM_D, pose, root, mats); const B = this.b['golem' + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]); } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
+    } else if (ty === 8) { s.anim = u.st; this.golems.draw(root, s, u.ball || 0, u.rang || 0); } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
   }
-  flush() { for (const k in this.b) for (const b of this.b[k]) b.flush(); }
+  flush() { this.golems.flush(); for (const k in this.b) for (const b of this.b[k]) b.flush(); }
 }
 const Rx = new M4();
 export function weaponMat(m, p, la, out) { out.makeTranslation(0, -la, 0); Rx.makeRotationX(-p.wr * Math.PI / 2); return out.multiply(Rx).premultiply(m[5]); }
@@ -327,4 +261,4 @@ export function merchant(scene, team, x, z, yaw) {
   return (t, dt) => { const s = { spd: 0, ph: 0, t, seed: team, anim: 0, at: 1 }; h.draw(x, 0.32, z, yaw + Math.sin(t * 0.5) * 0.2, s, dt, 0, 1.08); ap.matrix.copy(h.mats[0]); hm.matrix.copy(h.mats[1]); ap.matrixWorldNeedsUpdate = hm.matrixWorldNeedsUpdate = true; };
 }
 /** geometry for shop icons */
-export function siegeGeo(k) { if (k === 'golem') { const p = golemParts(1); const m = ident(); solve(GOLEM_D, poseGolem(newPose(), { t: 0, ph: 0, spd: 0, seed: 0, anim: 0, at: 1 }, 0), new M4(), m); return p.map((g, i) => g.clone().applyMatrix4(m[i])); } if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : trollParts)(1); p[1].translate(0, k === 'giant' ? 0.7 : 0.66, 0); return [p[0], p[1]]; }
+export function siegeGeo(k) { if (k === 'golem') return [golemStill()]; if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : trollParts)(1); p[1].translate(0, k === 'giant' ? 0.7 : 0.66, 0); return [p[0], p[1]]; }

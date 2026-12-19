@@ -41,7 +41,7 @@ npm start        # http://localhost:3000
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
 - **The clan chest** beside the merchant's stall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
 - **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings, minion upgrades and forge upgrades.
-- **Cailleach Runes** rise on the east isle from 10:00, one every 45 seconds. A countdown floats over each isle while you stand on it. They buy rams, catapults and monsters, up to the 36-rune Glen Golem.
+- **Cailleach Runes** rise on the east isle from 10:00, one every 45 seconds. A countdown floats over each isle while you stand on it. They buy rams, catapults and monsters, up to the 36-rune Glen Golem. The golem was modelled in Blender (`tools/export-golem.py` turns the `.blend` into `client/models/golem.bin`). It is a little bigger than a doorway, so it curls into a boulder, rolls through any open gate or throne-room door, flattening whoever is in the way, and stands up again inside.
 - **Excalibur** rises in its stone at 30:00, at one of two spots on the cross road; everyone is warned at 29:30. Hold E at the stone for 10 seconds without being hurt to pull it.
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
