@@ -1,5 +1,6 @@
 // Cel-shading toolkit: stepped lighting, inked outlines and a small geometry builder.
 import * as THREE from 'three';
+import { FFA, G } from '../../shared/map.js';
 
 const grad = (steps) => { const t = new THREE.DataTexture(new Uint8Array(steps.flatMap((v) => [v, v, v, 255])), steps.length, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
 export const GRAD = grad([118, 118, 178, 255, 255]);
@@ -31,11 +32,12 @@ export function toon({ rim = 0, side = THREE.FrontSide, soft = false, emissive =
 
 /** Painted masonry: blocks, mortar, moss at the foot, rain streaks under the parapet. */
 export function stoneMat({ block = [1.5, 0.62], moss = 1, interior = false } = {}) {
-  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD });
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD }), hall = { value: new THREE.Vector3(G + 49.4, G + 73.6, FFA ? 1 : 0) }; // where the throne rooms lie
   m.onBeforeCompile = (s) => {
+    s.uniforms.uHall = hall;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 muv;varying vec2 vMuv;varying vec3 vWp;varying vec3 vWn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMuv=muv;vWp=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMuv;varying vec3 vWp;varying vec3 vWn;${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMuv;varying vec3 vWp;varying vec3 vWn;uniform vec3 uHall;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 b=vec2(${block[0].toFixed(2)},${block[1].toFixed(2)}); vec2 q=vMuv/b; float row=floor(q.y); q.x+=h21(vec2(row,3.1))*.9+mod(row,2.)*.5;
         vec2 id=floor(q),f=fract(q); float w=.35+.65*h21(id+9.); 
@@ -48,7 +50,7 @@ export function stoneMat({ block = [1.5, 0.62], moss = 1, interior = false } = {
         ${interior ? '' : `float mn=fbm(vMuv*vec2(.5,.8)+vWp.xz*.1); float up=step(.6,vWn.y);
         float ms=step(vWp.y+mn*4.2-1.6+up*-0.0,1.1)+step(.64,mn)*step(.5,fbm(vWp.xz*.35+vWp.y*.2))*.8; c=mix(c,vec3(.33,.47,.2)*(.8+.4*step(.5,vn(vMuv*3.))),clamp(ms,0.,1.)*.72*${moss.toFixed(2)});
         float st=step(.72,vn(vec2(vMuv.x*1.1,vMuv.y*.07)))*(1.-up); c*=1.-.13*st;`}
-        ${interior ? '' : `float hall=step(abs(vWp.x),13.62)*step(119.4,abs(vWp.z))*step(abs(vWp.z),143.6)*step(vWp.y,11.6); if(hall>.5){ c=diffuseColor.rgb*(.97+.1*step(.5,tone)*fade); c*=1.-.22*mortar*fade; c=mix(c,vec3(.80,.72,.60),.6); }`}
+        ${interior ? '' : `vec2 hp=abs(vWp.xz); if(uHall.z>.5)hp=vec2(min(hp.x,hp.y),max(hp.x,hp.y)); float hall=step(hp.x,13.62)*step(uHall.x,hp.y)*step(hp.y,uHall.y)*step(vWp.y,11.6); if(hall>.5){ c=diffuseColor.rgb*(.97+.1*step(.5,tone)*fade); c*=1.-.22*mortar*fade; c=mix(c,vec3(.80,.72,.60),.6); }`}
         diffuseColor.rgb=c; }`);
   };
   m.customProgramCacheKey = () => 'stone' + block + moss + interior;
@@ -151,4 +153,11 @@ export const mixc = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).
 export const TEAM = [
   { name: 'Red', main: 0xc2303a, dark: 0x7d1a2a, light: 0xf0736a, css: '#ff6a5e', roof: 0x9c3a3c },
   { name: 'Blue', main: 0x2f62c4, dark: 0x1b3478, light: 0x79b4ff, css: '#6bb0ff', roof: 0x3d5a94 },
+  // the four castles of a free for all
+  { name: 'Purple', main: 0x7b35b5, dark: 0x43196b, light: 0xc48bf0, css: '#cb92ff', roof: 0x65408c, stone: [0x9a90a2, 0xb4aabd, 0x746b7e] },
+  { name: 'Green', main: 0x2a9440, dark: 0x145226, light: 0x7edc82, css: '#74e07c', roof: 0x3a7848, stone: [0x909a8e, 0xabb5a7, 0x6c766a] },
+  { name: 'Orange', main: 0xe2661a, dark: 0x8c340c, light: 0xffa866, css: '#ff9a4d', roof: 0xb0562c, stone: [0xa38f7e, 0xbfa995, 0x7f6c5d] },
+  { name: 'Yellow', main: 0xecc41e, dark: 0x9a7208, light: 0xfff08a, css: '#ffe84d', roof: 0xc09a2e, stone: [0xa39c86, 0xbfb8a0, 0x7f7866] },
 ];
+/** Which entry of TEAM a clan wears on the map in use. */
+export const pal = (t) => t + (FFA ? 2 : 0);

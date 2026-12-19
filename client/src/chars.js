@@ -146,7 +146,7 @@ export function itemGeo(k) {
     case 'wallh': for (let i = 0; i < 4; i++) g.box(0.09, 0.5, 0.05, { p: [-0.15 + i * 0.1, 0.1, -0.12], c: i % 2 ? 0x8a6240 : 0x9b6c43 }); g.box(0.44, 0.05, 0.08, { p: [0, 0.2, -0.12], c: 0x5a3e30 }); break;
     case 'ladderh': for (const s of [-1, 1]) g.box(0.045, 0.05, 1.6, { p: [s * 0.15, 0, -0.1], c: 0x8a6240 }); for (let i = 0; i < 6; i++) g.box(0.3, 0.035, 0.04, { p: [0, 0, -0.8 + i * 0.28], c: 0x9b6c43 }); break;
     case 'haggis': g.sph(0.1, { p: [0, 0.03, -0.05], s: [1.25, 0.85, 0.9], c: 0x7a4a30, c2: 0xa86a42 }); g.cyl(0.15, 0.12, 0.03, 12, { p: [0, -0.05, -0.05], c: 0xe9dcc0 }); break;
-    case 'shield0': case 'shield1': case 'mshield0': case 'mshield1': { const m = k[0] === 'm', tc = m ? TEAM[+k.at(-1)] : null, R = 0.3, w = m ? tc.main : k === 'shield0' ? 0x9b6c43 : 0x6d3a26; g.cyl(R, R, 0.045, 20, { r: [1.57, 0, 0], c: w }); g.torus(R, 0.026, { c: k === 'shield1' ? GOLD : m ? 0xe8c65a : 0x5a3e30 }, 6.283, 6, 22); g.sph(0.075, { p: [0, 0, -0.03], s: [1, 1, 0.7], c: k === 'shield1' ? GOLD : 0xb9c3d0 }, 10, 7); if (k === 'shield1') { for (let i = 0; i < 12; i++) g.sph(0.018, { p: [Math.cos(i * 0.5236) * 0.21, Math.sin(i * 0.5236) * 0.21, -0.03], c: 0xffe08a }, 5, 4); g.torus(0.14, 0.012, { p: [0, 0, -0.025], c: GOLD }, 6.283, 4, 18); } else for (let i = 0; i < 4; i++) g.box(0.03, 0.42, 0.055, { r: [0, 0, i * 0.785], c: m ? tc.dark : 0x7a5233 }); break; }
+    case 'shield0': case 'shield1': case 'mshield0': case 'mshield1': case 'mshield2': case 'mshield3': case 'mshield4': case 'mshield5': { const m = k[0] === 'm', tc = m ? TEAM[+k.at(-1)] : null, R = 0.3, w = m ? tc.main : k === 'shield0' ? 0x9b6c43 : 0x6d3a26; g.cyl(R, R, 0.045, 20, { r: [1.57, 0, 0], c: w }); g.torus(R, 0.026, { c: k === 'shield1' ? GOLD : m ? 0xe8c65a : 0x5a3e30 }, 6.283, 6, 22); g.sph(0.075, { p: [0, 0, -0.03], s: [1, 1, 0.7], c: k === 'shield1' ? GOLD : 0xb9c3d0 }, 10, 7); if (k === 'shield1') { for (let i = 0; i < 12; i++) g.sph(0.018, { p: [Math.cos(i * 0.5236) * 0.21, Math.sin(i * 0.5236) * 0.21, -0.03], c: 0xffe08a }, 5, 4); g.torus(0.14, 0.012, { p: [0, 0, -0.025], c: GOLD }, 6.283, 4, 18); } else for (let i = 0; i < 4; i++) g.box(0.03, 0.42, 0.055, { r: [0, 0, i * 0.785], c: m ? tc.dark : 0x7a5233 }); break; }
     case 'shield2': g.shape([[-0.3, 0.36], [0.3, 0.36], [0.3, 0.02], [0.2, -0.28], [0, -0.48], [-0.2, -0.28], [-0.3, 0.02]], 0.05, { c: 0xdfe6ee }); g.shape([[-0.25, 0.31], [0.25, 0.31], [0.25, 0.03], [0.16, -0.24], [0, -0.41], [-0.16, -0.24], [-0.25, 0.03]], 0.07, { c: 0x2c4f9c }); for (const a of [0.62, -0.62]) g.box(0.07, 0.78, 0.08, { r: [0, 0, a], p: [0, -0.02, 0], s: [1, 0.86, 1], c: 0xffffff }); g.sph(0.06, { p: [0, 0, -0.05], c: GOLD }, 8, 6); break;
     case 'arrow': g.cyl(0.012, 0.012, 0.75, 5, { r: [1.57, 0, 0], c: 0xb08a5a }); g.cone(0.035, 0.12, 4, { p: [0, 0, -0.42], r: [-1.57, 0, 0], c: 0xe3eaf2 }); for (const a of [0, 1.57]) g.box(0.1, 0.008, 0.14, { p: [0, 0, 0.32], r: [0, 0, a], c: 0xf6efe0 }); break;
     case 'bolt': g.cyl(0.03, 0.03, 1.2, 6, { r: [1.57, 0, 0], c: 0x8a6240 }); g.cone(0.08, 0.3, 5, { p: [0, 0, -0.72], r: [-1.57, 0, 0], c: 0xe3eaf2 }); for (const a of [0, 1.57]) g.box(0.22, 0.014, 0.24, { p: [0, 0, 0.5], r: [0, 0, a], c: 0xd8452e }); break;
@@ -165,9 +165,10 @@ class Batch {
 }
 const hand = new M4(), off = new M4(), pose = newPose(), mats = ident(), root = new M4(), qy = new THREE.Quaternion(), sc = new V();
 export class Crowd {
-  constructor(scene) {
-    this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w)));
-    for (const t of [0, 1]) {
+  /** teams: the palette entries of the clans that will fight (see TEAM) */
+  constructor(scene, teams = [0, 1]) {
+    this.first = teams[0]; this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w)));
+    for (const t of teams) {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), 30); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], 40);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
@@ -176,7 +177,7 @@ export class Crowd {
   }
   /** u: {type, team, x,y,z,yaw, spd, ph, at, st, id, die(0..1), climb} */
   draw(u, t) {
-    const T = u.team, ty = u.type; qy.setFromEuler(e.set(u.die ? -u.die * 1.5 : 0, u.yaw, 0, 'YXZ'));
+    const T = u.team + this.first, ty = u.type; qy.setFromEuler(e.set(u.die ? -u.die * 1.5 : 0, u.yaw, 0, 'YXZ'));
     const S = ty === 8 ? SIZE : ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
     const s = { spd: u.spd, ph: u.ph, t: t + u.id, seed: u.id % 7, anim: 0, at: u.at, climb: u.climb };
     if (ty <= 1 || ty === 7) {
@@ -230,7 +231,7 @@ function drawCat(B, root, u, t) { B[0].push(root); const a = u.st ? strike(u.at,
 // ---------------------------------------------------------------- players: individual meshes so gear can change
 function capeTex(t) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), tc = TEAM[t], hx = (n) => '#' + n.toString(16).padStart(6, '0'); g.fillStyle = hx(tc.main); g.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 42) { g.fillStyle = hx(tc.dark) + 'b0'; g.fillRect(i + 5, 0, 12, 128); g.fillRect(0, i + 5, 128, 12); g.fillStyle = '#f4d46ab0'; g.fillRect(i + 25, 0, 3, 128); g.fillRect(0, i + 25, 128, 3); } const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; }
 let gMat; function glowMat() { if (gMat) return gMat; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(190,240,255,.9)'); r.addColorStop(0.4, 'rgba(110,210,255,.35)'); r.addColorStop(1, 'rgba(90,190,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return (gMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 })); }
-const capeM = [null, null];
+const capeM = [];
 function capeMat(t) { return (capeM[t] ||= new THREE.MeshToonMaterial({ map: capeTex(t), side: THREE.DoubleSide, gradientMap: GRAD })); }
 export class Hero {
   constructor(scene, team, seed) {

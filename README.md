@@ -1,6 +1,6 @@
 # Clans of the Glen
 
-A cel-shaded castle siege in the Scottish Highlands: part war simulator, part MOBA. Two clans, one glen, 1v1 to 4v4, in the browser.
+A cel-shaded castle siege in the Scottish Highlands: part war simulator, part MOBA. Two clans and one glen, 1v1 to 4v4, or a four-castle free for all, in the browser.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ajbaez750/clans-of-the-glen)
 
@@ -18,7 +18,7 @@ npm run build
 npm start        # http://localhost:3000
 ```
 
-`npm test` checks the game rules against the real simulation. `npm run simulate -- 4 3` plays three bot-only 4v4 matches at full speed, for balance work.
+`npm test` checks the game rules against the real simulation. `npm run simulate -- 4 3` plays three bot-only 4v4 matches at full speed, for balance work; `npm run simulate -- ffa 3` does the same for the free for all.
 
 ## Controls
 
@@ -50,6 +50,18 @@ npm start        # http://localhost:3000
 - **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to your throne room with 3 seconds of protection.
 - **Winter** sets in at 25:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 
+## Free for all
+
+A separate mode with its own map. Anything not listed here works as above.
+
+- Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
+- **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
+- **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and goes for the castle they were given. Out on the field, survivors and the next outgoing wave pass each other by. The wave size upgrade is not sold.
+- **Siege engines and monsters** are sent to a player of your choice.
+- **Cannons** have a shorter reach (46 m instead of 62), so none can fire on an isle or the road to it.
+- **Excalibur** rises at one of four spots, on the roads to the isles.
+- **Winter** comes at 20:00 and bites harder, as four thrones have to fall instead of one. From 35:00 the frost splits the gates by itself: the front gates are gone by about 42:00, the throne room gates by about 49:00.
+
 ## Where things live
 
 | Path | What |
@@ -57,7 +69,8 @@ npm start        # http://localhost:3000
 | `shared/items.js` | Prices, damage, health, isle spawn and surge times. Start here to rebalance |
 | `shared/map.js`, `shared/physics.js` | World layout and movement, used by both server and client |
 | `server/game.js` | The whole match simulation |
-| `server/bot.js` | Computer players |
+| `server/ffa.js` | What is different in a free for all |
+| `server/bot.js`, `server/ffabot.js` | Computer players |
 | `server/index.js` | Web server, lobbies, networking |
 | `client/src/` | Rendering, characters, effects, sound, interface |
 

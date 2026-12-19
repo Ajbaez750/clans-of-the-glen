@@ -1,13 +1,16 @@
 // The glen itself: sky, terrain, lochs, grass, trees, the two mythic isles.
 import * as THREE from 'three';
-import { terrain, G, ISLE_X, STONES, ROCKS, smooth, WATER_LOCH } from '../../shared/map.js';
+import { terrain, FFA, G, ISLE_X, ISLES, STONES, ROCKS, smooth, WATER_LOCH } from '../../shared/map.js';
 import { Geo, toon, inked, outlineMat, stoneMat, NOISE, uTime, GRAD, mixc } from './toon.js';
 
 const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
-const HX = 140, HZ = 190;
 const noise2 = (x, z) => Math.sin(x * 0.031 + 1.7) * Math.cos(z * 0.027 - 0.6) * 0.5 + Math.sin(x * 0.071 - z * 0.053) * 0.3 + Math.cos(x * 0.13 + z * 0.11 + 2) * 0.2;
 /** Visual height: the walkable terrain plus the hills that close the glen in. */
 export function vheight(x, z) {
+  if (FFA) { // hills behind every isle and every castle
+    const ax = Math.abs(x), az = Math.abs(z), D = Math.max(ax, az), L = Math.min(ax, az), k = Math.max(smooth(45, 100, Math.hypot(ax - 88, az - 88)) * smooth(54, 64, L), smooth(192, 262, D)); let h = terrain(x, z);
+    if (k > 0) h += k * (30 + 17 * noise2(x, z)) + smooth(0, 0.14, k) * 2.2; return h;
+  }
   const ax = Math.abs(x), az = Math.abs(z); let h = terrain(x, z);
   const side = smooth(58.5, 128, ax) * smooth(62, 76, az), end = smooth(176, 250, az);
   const k = Math.max(side, end);
@@ -15,7 +18,10 @@ export function vheight(x, z) {
   return h;
 }
 
+/** Builds the glen of the map in use (see useMap). */
 export function buildWorld(scene, quality) {
+  const FFA_ = FFA, HX = FFA ? 206 : 140, HZ = FFA ? 206 : 190, kindAt = (k) => ISLES.filter((I) => I.kind === k), vec = (I) => `vec2(${I.x.toFixed(1)},${I.z.toFixed(1)})`; // half the size of the ground; isles of one kind
+  const toIsle = (k) => kindAt(k).map((I) => `length(p-${vec(I)})`).reduce((a, b) => `min(${a},${b})`); // shader: how far to the nearest of them
   const W = { tick: [], quality, uWinter: { value: 0 } };
   const R = rng(77);
   // ------------------------------------------------ light & sky
@@ -57,29 +63,30 @@ export function buildWorld(scene, quality) {
     vec3 g=mix(a,b,step(.42,n+m*.18-.06));g=mix(g,c,step(.66,n*.7+m*.42));return g;}`;
 
   // ------------------------------------------------ ground
-  const seg = [quality > 0 ? 187 : 140, quality > 0 ? 254 : 190];
+  const seg = FFA ? (quality > 0 ? [275, 275] : [206, 206]) : [quality > 0 ? 187 : 140, quality > 0 ? 254 : 190];
   const gg = new THREE.PlaneGeometry(HX * 2, HZ * 2, seg[0], seg[1]).rotateX(-Math.PI / 2); const gp = gg.attributes.position;
   for (let i = 0; i < gp.count; i++) gp.setY(i, vheight(gp.getX(i), gp.getZ(i)));
   gg.computeVertexNormals();
   const gm = new THREE.MeshToonMaterial({ gradientMap: GRAD });
+  gm.customProgramCacheKey = () => 'ground' + FFA_; // the two maps paint their ground differently
   gm.onBeforeCompile = (s) => {
     s.uniforms.uT = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vWn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;varying vec3 vWn;${NOISE}${GROUND}`).replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 p=vW.xz; float ax=abs(p.x),az=abs(p.y),d=az-${G.toFixed(1)}; float n=fbm(p*.22),n2=vn(p*1.7);
+      { vec2 p=vW.xz; float ax=abs(p.x),az=abs(p.y); ${FFA ? 'float dg=abs(ax-az)*.7071; { float q=max(ax,az); ax=min(ax,az); az=q; }' : ''} float d=az-${G.toFixed(1)}; float n=fbm(p*.22),n2=vn(p*1.7);
         vec3 c=grassCol(p);
         // the trodden road between the castles, with a spur to each causeway
-        float road=min(ax-3.1,max(az-2.2,-(ax-3.)))+ (n-.5)*3.2+(n2-.5)*.7; if(ax>54.)road=9.;
+        float road=${FFA ? 'min(min(ax-3.1,dg-2.),length(p)-8.5)' : 'min(ax-3.1,max(az-2.2,-(ax-3.)))'}+ (n-.5)*3.2+(n2-.5)*.7; ${FFA ? '' : 'if(ax>54.)road=9.;'}
         if(d<-9.){ vec3 dirt=mix(vec3(.50,.36,.20),vec3(.62,.47,.28),step(.5,n2)); dirt=mix(dirt,vec3(.70,.57,.38),step(.78,vn(p*3.1))*.7); c=mix(c,vec3(.29,.40,.12),step(road,.75)); c=mix(c,dirt,step(road,.2)); }
         // castle yard: cobbles and packed earth
         float yard=max(ax-27.5,max(4.-d,d-45.)); if(yard<0.){ vec2 q=p*1.15; q.x+=mod(floor(q.y),2.)*.5+h21(vec2(floor(q.y),2.))*.3; vec2 f=fract(q); vec2 e=min(f,1.-f); float mo=1.-smoothstep(.04,.04+fwidth(q.y)*1.6+.05,min(e.x,e.y)); float tn=h21(floor(q));
           vec3 cob=mix(vec3(.47,.45,.43),vec3(.58,.55,.50),step(.45,tn)); cob*=1.-.35*mo*(1.-smoothstep(.1,.5,fwidth(q.y))); float gr=step(.62,fbm(p*.3+9.))*step(3.2,ax); c=mix(cob,c*.92,gr); }
         else if(d>-10.5&&d<91.&&ax<43.){ float ed=step(.5,n+.1*n2); c=mix(c,vec3(.46,.40,.30),ed*.55);}
-        float steep=1.-normalize(vWn).y; float bank=step(.16,steep)*step(vW.y,-.12); c=mix(c,vec3(.42,.36,.28)*(.85+.3*step(.5,n2)),bank); c=mix(c,vec3(.80,.72,.50)*(.9+.15*step(.5,n2)),step(vW.y,-.55)*step(60.,ax)*(1.-step(62.,az)));
+        float steep=1.-normalize(vWn).y; float bank=step(.16,steep)*step(vW.y,-.12); c=mix(c,vec3(.42,.36,.28)*(.85+.3*step(.5,n2)),bank); c=mix(c,vec3(.80,.72,.50)*(.9+.15*step(.5,n2)),step(vW.y,-.55)*${FFA ? 'step(length(vec2(ax,az)-88.),42.)*step(50.,ax)' : 'step(60.,ax)*(1.-step(62.,az))'});
         // hills: heather, scree and bare rock
         float hill=step(3.5,vW.y); float hn=fbm(p*.06+3.); c=mix(c,vec3(.50,.28,.44),hill*step(.56,hn)*.75); c=mix(c,mix(vec3(.30,.31,.30),vec3(.38,.38,.36),step(.5,n2)),hill*step(.60,steep+.2*(hn-.5))); 
         // the Cailleach keeps her isle in frost
-        float sr=length(p-vec2(${ISLE_X}.,0.)); float sn=step(sr+(n-.5)*9.,21.5); c=mix(c,mix(vec3(.50,.62,.78),vec3(.62,.72,.84),step(.45,n2)),sn*step(-.6,vW.y)); 
-        float kr=length(p+vec2(${ISLE_X}.,0.)); c=mix(c,vec3(.16,.52,.36),step(kr+(n-.5)*7.,12.)*.55);
+        float sr=${toIsle(1)}; float sn=step(sr+(n-.5)*9.,21.5); c=mix(c,mix(vec3(.50,.62,.78),vec3(.62,.72,.84),step(.45,n2)),sn*step(-.6,vW.y)); 
+        float kr=${toIsle(0)}; c=mix(c,vec3(.16,.52,.36),step(kr+(n-.5)*7.,12.)*.55);
         diffuseColor.rgb=c; }`);
   };
   const ground = new THREE.Mesh(gg, gm); ground.receiveShadow = true; scene.add(ground);
@@ -89,16 +96,16 @@ export function buildWorld(scene, quality) {
     const h2 = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
     const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let f = x - i, g = z - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return (h2(i, j) * (1 - f) + h2(i + 1, j) * f) * (1 - g) + (h2(i, j + 1) * (1 - f) + h2(i + 1, j + 1) * f) * g; };
     const ridge = (x, z) => { let a = 1, f = 1, s = 0, w = 1; for (let o = 0; o < 5; o++) { let n = 1 - Math.abs(vn(x * f + o * 17.3, z * f - o * 9.1) * 2 - 1); n *= n * w; w = Math.min(1, n * 1.9); s += n * a; a *= 0.5; f *= 2.07; } return s / 1.7; };
-    const peaks = [[-290, -60, 150, 150], [-275, 120, 130, 118], [295, 40, 160, 155], [285, -140, 130, 125], [20, 345, 160, 150], [-150, 320, 130, 115], [180, 315, 130, 125], [-20, -350, 165, 150], [165, -320, 130, 118], [-175, -315, 135, 130], [330, 190, 150, 130], [-340, -200, 160, 140]];
+    const peaks = [[-290, -60, 150, 150], [-275, 120, 130, 118], [295, 40, 160, 155], [285, -140, 130, 125], [20, 345, 160, 150], [-150, 320, 130, 115], [180, 315, 130, 125], [-20, -350, 165, 150], [165, -320, 130, 118], [-175, -315, 135, 130], [330, 190, 150, 130], [-340, -200, 160, 140]].map(([x, z, r, h]) => { const k = FFA ? Math.max(1, 370 / Math.hypot(x, z)) : 1; return [x * k, z * k, r, h]; });
     W.mheight = (x, z) => {
-      const ax = Math.abs(x), az = Math.abs(z), out = Math.max(smooth(130, 300, ax), smooth(182, 330, az)); const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), od = Math.hypot(x - cx, z - cz), edge = vheight(cx, cz) * (1 - smooth(0, 130, od)); if (out <= 0) return Math.max(-6, edge);
+      const ax = Math.abs(x), az = Math.abs(z), out = FFA ? smooth(198, 345, Math.max(ax, az)) : Math.max(smooth(130, 300, ax), smooth(182, 330, az)); const cx = Math.max(-HX, Math.min(HX, x)), cz = Math.max(-HZ, Math.min(HZ, z)), od = Math.hypot(x - cx, z - cz), edge = vheight(cx, cz) * (1 - smooth(0, 130, od)); if (out <= 0) return Math.max(-6, edge);
       let m = 16 + 66 * ridge(x * 0.0082 + 3.1, z * 0.0082 + 1.7) + 12 * ridge(x * 0.03, z * 0.03); for (const [px, pz, pr, ph] of peaks) { const d = Math.hypot(x - px, z - pz) / pr; if (d < 1) m += ph * (1 - d) ** 1.5 * (0.78 + 0.5 * ridge(x * 0.015, z * 0.015)); }
       const r = Math.hypot(x, z), far = 1 - smooth(430, 560, r) * 0.55; const glen = 1 - 0.55 * Math.exp(-((x - 60 * Math.sin(z * 0.006)) ** 2) / 2600) * smooth(200, 260, az); // the glen runs on between the peaks
       const hh = -6 + out * m * far * glen + smooth(0, 0.1, out) * 4; return Math.max(hh, edge > 0.5 ? edge + out * m * 0.55 : edge);
     };
     const N = quality > 0 ? 170 : 120, RR = 70, pos = [], idx = [];
     // square rings growing outwards: fine near the glen, coarse far away
-    const X0 = 126, Z0 = 180, ring = quality > 0 ? 58 : 38; const P2 = N * 2 + 60;
+    const X0 = FFA ? 194 : 126, Z0 = FFA ? 194 : 180, ring = quality > 0 ? 58 : 38; const P2 = N * 2 + 60;
     for (let j = 0; j <= ring; j++) { const k = (j / ring) ** 1.35, ex = X0 + k * 470, ez = Z0 + k * 440; for (let i = 0; i <= P2; i++) { const a = i / P2 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), m = 1 / Math.max(Math.abs(c) / ex, Math.abs(q) / ez); const jx = (h2(i % P2, j) - 0.5) * 5 * (j > 1 ? 1 : 0), jz = (h2(j, i % P2) - 0.5) * 5 * (j > 1 ? 1 : 0); const x = c * m + jx, z = q * m + jz; const b = Math.abs(x) < HX + 0.5 && Math.abs(z) < HZ + 0.5; pos.push(x, b ? vheight(x, z) - 1.6 : W.mheight(x, z), z); } }
     for (let j = 0; j < ring; j++) for (let i = 0; i < P2; i++) { const a = j * (P2 + 1) + i, b = a + P2 + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); if (g.attributes.normal.getY(P2 * 10) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = q; } g.setIndex(idx); g.computeVertexNormals(); }
@@ -117,7 +124,7 @@ export function buildWorld(scene, quality) {
     const mt = new THREE.Mesh(g, mm); mt.frustumCulled = false; scene.add(mt); W.mountains = mt;
     // mist lying in the corries
     const mc = document.createElement('canvas'); mc.width = 512; mc.height = 128; const q = mc.getContext('2d'); for (let i = 0; i < 40; i++) { const x = 60 + R() * 392, y = 64 + (R() - 0.5) * 34, r = 20 + R() * 34, gr = q.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(x - r, y - r, r * 2, r * 2); }
-    const mtx = new THREE.CanvasTexture(mc); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + 0.3, r = 225 + R() * 50, m = new THREE.Mesh(new THREE.PlaneGeometry(220, 46), new THREE.MeshBasicMaterial({ map: mtx, transparent: true, depthWrite: false, fog: false, opacity: 0.85 })); m.position.set(Math.cos(a) * r, 34 + R() * 34, Math.sin(a) * r * 1.15); m.lookAt(0, m.position.y, 0); scene.add(m); const b = m.position.clone(); W.tick.push((t) => { m.position.x = b.x + Math.sin(t * 0.03 + i) * 14; m.position.z = b.z + Math.cos(t * 0.025 + i) * 14; }); }
+    const mtx = new THREE.CanvasTexture(mc); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + 0.3, r = (FFA ? 290 : 225) + R() * 50, m = new THREE.Mesh(new THREE.PlaneGeometry(220, 46), new THREE.MeshBasicMaterial({ map: mtx, transparent: true, depthWrite: false, fog: false, opacity: 0.85 })); m.position.set(Math.cos(a) * r, 34 + R() * 34, Math.sin(a) * r * 1.15); m.lookAt(0, m.position.y, 0); scene.add(m); const b = m.position.clone(); W.tick.push((t) => { m.position.x = b.x + Math.sin(t * 0.03 + i) * 14; m.position.z = b.z + Math.cos(t * 0.025 + i) * 14; }); }
   }
 
   // ------------------------------------------------ water (lochs and both moats share one level)
@@ -137,7 +144,7 @@ export function buildWorld(scene, quality) {
       #include <fog_fragment>
     }` });
   wmat.uniforms.uT = uTime; wmat.uniforms.uH.value = htex; wmat.uniforms.uSun.value = SUN;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(700, 560, 1, 1).rotateX(-Math.PI / 2).translate(0, WATER_LOCH + 0.12, 0), wmat); scene.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(700, FFA ? 700 : 560, 1, 1).rotateX(-Math.PI / 2).translate(0, WATER_LOCH + 0.12, 0), wmat); scene.add(water);
 
   // ------------------------------------------------ grass: one patch that follows the camera
   const blades = [0, 9000, 22000][quality], PATCH = 66;
@@ -175,38 +182,40 @@ export function buildWorld(scene, quality) {
   const fmat = toon({ side: THREE.DoubleSide, soft: true });
   const flower = (c, mid) => { const g = new Geo(); for (let k = 0; k < 3; k++) { const a = k * 2.1, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16, h = 0.42 + k * 0.1; g.cyl(0.012, 0.016, h, 3, { p: [x, h / 2, z], c: 0x4c7a2a }); g.ico(0.085, 0, { p: [x, h, z], s: [1.2, 0.6, 1.2], c, c2: mixc(c, 0xffffff, 0.35) }); g.ico(0.035, 0, { p: [x, h + 0.05, z], c: mid }); } return g.build(); };
   const meadow = (x, z) => snowAt(x, z) < 0.1 && grassMask(x, z) > 0.8 && vheight(x, z) < 6;
-  const patchy = (k, t) => (x, z) => meadow(x, z) && Math.sin(x * 0.09 + k) + Math.cos(z * 0.11 - k * 2) + Math.sin((x + z) * 0.05 + k) > t; const fq = [0.25, 0.6, 1][quality];
+  const patchy = (k, t) => (x, z) => meadow(x, z) && Math.sin(x * 0.09 + k) + Math.cos(z * 0.11 - k * 2) + Math.sin((x + z) * 0.05 + k) > t; const fq = [0.25, 0.6, 1][quality] * (FFA ? 1.5 : 1);
   inst(flower(0xf7f3ea, 0xf2c230), fmat, spots(1000 * fq, patchy(1, 0.5), 0.7, 1.15), 0, false);
   inst(flower(0xe8452f, 0x40201a), fmat, spots(650 * fq, patchy(4, 0.7), 0.75, 1.2), 0, false);
   const heather = new Geo(); for (let k = 0; k < 5; k++) { const a = k * 1.26, r = 0.12 + (k % 3) * 0.1; heather.cyl(0.045, 0.02, 0.4, 3, { p: [Math.cos(a) * r, 0.22, Math.sin(a) * r], r: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4], c: 0x6d8a3a, c2: 0xd07fd0 }); heather.ico(0.085, 0, { p: [Math.cos(a) * r * 1.5, 0.42 + (k % 2) * 0.05, Math.sin(a) * r * 1.5], s: [1, 1.3, 1], c: k % 2 ? 0xd98adf : 0xb866cf, c2: 0xf0b8ee }); }
-  inst(heather.build(), fmat, spots(1700 * fq, (x, z) => (patchy(8, 0.4)(x, z) || (vheight(x, z) > 2.5 && vheight(x, z) < 24)) && Math.abs(x) > 12, 0.9, 1.9), 0, false);
+  inst(heather.build(), fmat, spots(1700 * fq, (x, z) => (patchy(8, 0.4)(x, z) || (vheight(x, z) > 2.5 && vheight(x, z) < 24)) && (FFA ? offRoad(x, z) > 9 : Math.abs(x) > 12), 0.9, 1.9), 0, false);
   const thistle = new Geo(); thistle.cyl(0.02, 0.03, 0.8, 5, { p: [0, 0.4, 0], c: 0x5c8a4a }).sph(0.11, { p: [0, 0.84, 0], c: 0x4f7a3c }, 8, 6).cone(0.13, 0.2, 8, { p: [0, 0.98, 0], r: [Math.PI, 0, 0], c: 0xb45be0, c2: 0x8a3fc4 }); for (const a of [0, 2.1, 4.2]) thistle.cone(0.06, 0.45, 4, { p: [Math.cos(a) * 0.17, 0.35, Math.sin(a) * 0.17], r: [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], c: 0x5c8a4a });
-  inst(thistle.build(), fmat, spots(160 * fq, (x, z) => meadow(x, z) && Math.abs(x) > 7, 0.9, 1.4), 0.6, false);
+  inst(thistle.build(), fmat, spots(160 * fq, (x, z) => meadow(x, z) && (FFA ? offRoad(x, z) > 6 : Math.abs(x) > 7), 0.9, 1.4), 0.6, false);
   const rock = (sd) => { const q = rng(sd), g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, mp = new Map(); for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(2)},${p.getY(i).toFixed(2)},${p.getZ(i).toFixed(2)}`; if (!mp.has(k)) mp.set(k, 0.78 + q() * 0.36); const f = mp.get(k); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.8, p.getZ(i) * f); } g.computeVertexNormals(); return new Geo().add(g, { c: 0x77777a, cf: (c, i, t) => { if (g.attributes.normal.getY(i) > 0.75) c.set(0x7f9a4a); else if (g.attributes.normal.getY(i) > 0.2) c.set(0x9a988f); } }).build(); };
   const rmat = toon({}); const rk = [rock(1), rock(2), rock(3)]; W.rockGeo = rk;
   ROCKS.forEach(([x, z, r], i) => { const m = inked(rk[i % 3], rmat, 1.3); m.position.set(x, vheight(x, z) + r * 0.15, z); m.scale.set(r, r * 1.05, r); m.rotation.y = i * 1.9; scene.add(m); });
-  inst(rk[0], rmat, spots(130, (x, z) => (meadow(x, z) && Math.abs(x) > 14 && Math.abs(z) < 48) || vheight(x, z) > 5, 0.2, 0.7), 1); inst(rk[1], rmat, spots(70, (x, z) => vheight(x, z) > 8, 1.2, 3.4, 0.6), 1.2);
+  inst(rk[0], rmat, spots(130, (x, z) => (meadow(x, z) && (FFA ? offRoad(x, z) > 11 : Math.abs(x) > 14 && Math.abs(z) < 48)) || vheight(x, z) > 5, 0.2, 0.7), 1); inst(rk[1], rmat, spots(70, (x, z) => vheight(x, z) > 8, 1.2, 3.4, 0.6), 1.2);
   // Scots pine
   const pineG = new Geo(); pineG.tube([[0, -0.6, 0], [0.12, 2.4, 0.05], [-0.1, 5, 0], [0.18, 7.8, 0.08]], 0.24, { c: 0x8a5238 }, 8, 7); pineG.tube([[0, 4.6, 0], [0.9, 5.4, 0.3], [1.7, 5.9, 0.5]], 0.1, { c: 0x9a5c3a }, 5, 5); pineG.tube([[0, 5.4, 0], [-0.9, 6.0, -0.4], [-1.5, 6.6, -0.5]], 0.1, { c: 0x9a5c3a }, 5, 5);
   for (const [x, y, z, r, c] of [[0.2, 8.6, 0, 1.9, 1], [1.8, 6.5, 0.6, 1.35, 0], [-1.6, 7.1, -0.5, 1.45, 0], [0.5, 7.4, -1.4, 1.3, 0], [-0.4, 7.6, 1.4, 1.35, 1], [0.1, 9.6, 0.1, 1.2, 2]]) pineG.ico(r, 1, { p: [x, y, z], s: [1.15, 0.62, 1.15], c: [0x2f6a3a, 0x2c6238, 0x3d7c42][c], c2: [0x5d9a48, 0x4f8c44, 0x7cb554][c] });
   const fir = new Geo(); fir.cyl(0.16, 0.26, 2, 7, { p: [0, 0.6, 0], c: 0x6b4632 }); for (let k = 0; k < 5; k++) fir.cone(2.0 - k * 0.36, 2.2, 9, { p: [0, 2 + k * 1.35, 0], r: [0, k, 0], c: 0x1f5238, c2: 0x3f8a4e });
   const birch = new Geo(); birch.tube([[0, -0.5, 0], [0.15, 2, 0], [0, 4, 0.1], [0.1, 5.4, 0]], 0.15, { c: 0xe9e4d6 }, 7, 6); for (let k = 0; k < 4; k++) birch.cyl(0.165, 0.165, 0.09, 6, { p: [0.08, 0.9 + k * 0.9, 0.02], c: 0x3a3436 }); for (const [x, y, z, r, a] of [[0, 5.9, 0, 1.6, 1], [1.1, 4.9, 0.4, 1.15, 0], [-1, 5.0, -0.5, 1.2, 0], [0.1, 4.7, 1, 1.05, 1]]) birch.ico(r, 1, { p: [x, y, z], s: [1, 0.85, 1], c: a ? 0x7fae3a : 0x6b9c34, c2: a ? 0xd2de62 : 0xb5cf52 });
   const rowan = new Geo(); rowan.tube([[0, -0.5, 0], [-0.1, 1.6, 0], [0.12, 3.2, 0.1]], 0.15, { c: 0x6a4a3a }, 6, 6); for (const [x, y, z, r] of [[0, 4, 0, 1.5], [1, 3.5, 0.3, 1.1], [-1, 3.5, -0.3, 1.1], [0.1, 3.4, 1, 1]]) rowan.ico(r, 1, { p: [x, y, z], s: [1, 0.8, 1], c: 0xb8442c, c2: 0xf08a3c });
-  const tmat = toon({}); const wood = (x, z) => { const ax = Math.abs(x), az = Math.abs(z), h = vheight(x, z); if (h < 0.15 || h > 30) return false; return (ax > 60 && az > 64) || az > 178 || false; };
-  const edge = (x, z) => { const ax = Math.abs(x), az = Math.abs(z); return (ax > 47 && ax < 54.5 && az > 9 && az < 46 && vheight(x, z) > -0.3); };
-  const tf = [0.5, 0.8, 1][quality];
+  const tmat = toon({}); const wood = (x, z) => { const ax = Math.abs(x), az = Math.abs(z), h = vheight(x, z); if (h < 0.15 || h > 30) return false; if (FFA) return Math.min(ax, az) > 55 && Math.hypot(ax - 88, az - 88) > 45 && ax + az > 176 || Math.max(ax, az) > 193; return (ax > 60 && az > 64) || az > 178 || false; };
+  const edge = (x, z) => { const ax = Math.abs(x), az = Math.abs(z); if (FFA) { const D = Math.max(ax, az), L = Math.min(ax, az); return D > 59 && D < 66.5 && L > 15 && L < 38 && vheight(x, z) > -0.3; } return (ax > 47 && ax < 54.5 && az > 9 && az < 46 && vheight(x, z) > -0.3); };
+  const tf = [0.5, 0.8, 1][quality] * (FFA ? 1.4 : 1);
   inst(pineG.build(), tmat, [...spots(130 * tf, wood, 0.9, 1.5), ...spots(16, edge, 0.75, 1.1)], 1.1); inst(fir.build(), tmat, spots(150 * tf, wood, 0.9, 1.7), 1.1); inst(birch.build(), tmat, [...spots(50 * tf, (x, z) => wood(x, z) && vheight(x, z) < 12, 0.9, 1.4), ...spots(12, edge, 0.8, 1.1)], 1.1); inst(rowan.build(), tmat, [...spots(34 * tf, (x, z) => wood(x, z) && vheight(x, z) < 14, 0.9, 1.4), ...spots(8, edge, 0.9, 1.2)], 1.1);
   // a low drystane dyke marks the edge of the field
-  const dyke = []; for (let z = -58; z <= 58; z += 1.5) for (const s of [-1, 1]) if (Math.abs(z) > 5 && Math.abs(Math.sin(z * 0.6 + s)) > 0.25) dyke.push([s * 55.2, terrain(s * 55.2, z) + 0.12, z, 0.62, R() * 6, 0.8]); inst(rk[2], rmat, dyke, 1);
+  const dyke = []; if (!FFA) for (let z = -58; z <= 58; z += 1.5) for (const s of [-1, 1]) if (Math.abs(z) > 5 && Math.abs(Math.sin(z * 0.6 + s)) > 0.25) dyke.push([s * 55.2, terrain(s * 55.2, z) + 0.12, z, 0.62, R() * 6, 0.8]); if (dyke.length) inst(rk[2], rmat, dyke, 1);
 
   buildIsles(scene, W);
   return W;
 }
 
-function snowAt(x, z) { return smooth(21, 16, Math.hypot(x - ISLE_X, z)); }
+/** Free for all: how far a spot is from the middle of the nearest road. */
+const offRoad = (x, z) => { const ax = Math.abs(x), az = Math.abs(z); return Math.min(ax, az, Math.abs(ax - az) * 0.7071); };
+function snowAt(x, z) { if (FFA) return Math.max(...ISLES.map((I) => (I.kind ? smooth(21, 16, Math.hypot(x - I.x, z - I.z)) : 0))); return smooth(21, 16, Math.hypot(x - ISLE_X, z)); }
 function grassMask(x, z) {
-  const ax = Math.abs(x), az = Math.abs(z), d = az - G, h = terrain(x, z); if (h < -0.35) return 0;
-  if (ax < 4.6 || (az < 4 && ax < 55)) return 0; if (d > -11 && d < 91 && ax < 43) { if ((d > 4 && d < 46 && ax < 27.5) || (d > 45 && d < 76 && ax < 15)) return 0; if (d > 60 || (d > 50 && ax < 27)) return 0.85; return ax > 32 && ax < 43 && d > 6 ? 0.85 : d < 0 && d > -10 && ax > 12 && ax < 27 ? 0.7 : 0; }
+  let ax = Math.abs(x), az = Math.abs(z); const dg = Math.abs(ax - az) * 0.7071; if (FFA) [ax, az] = [Math.min(ax, az), Math.max(ax, az)]; const d = az - G, h = terrain(x, z); if (h < -0.35) return 0;
+  if (FFA ? ax < 4.6 || (dg < 3.6 && ax < 76) || Math.hypot(x, z) < 10 : ax < 4.6 || (az < 4 && ax < 55)) return 0; if (d > -11 && d < 91 && ax < 43) { if ((d > 4 && d < 46 && ax < 27.5) || (d > 45 && d < 76 && ax < 15)) return 0; if (d > 60 || (d > 50 && ax < 27)) return 0.85; return ax > 32 && ax < 43 && d > 6 ? 0.85 : d < 0 && d > -10 && ax > 12 && ax < 27 ? 0.7 : 0; }
   if (vheight(x, z) > 14) return 0.45; return 1;
 }
 function cloud(r) {
@@ -219,22 +228,24 @@ function cloud(r) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-function buildIsles(scene, W) {
+function buildIsles(world, W) {
   const plain = toon({}), stone = stoneMat({ block: [40, 40], moss: 0.8 });
-  W.isle = [{}, {}];
+  W.isle = ISLES.map(() => ({}));
   // causeways
   const cw = new Geo();
-  for (const s of [-1, 1]) { const x0 = s < 0 ? -80 : 53, x1 = s < 0 ? -53 : 80; cw.ext(x0, x1, -0.5, 0.45, -2.6, 2.6, 0xa39c8e); for (let i = 0; i < 6; i++) for (const z of [-2.35, 2.35]) cw.box(0.6, 1.1, 0.5, { p: [x0 + 2.2 + i * 4.6, 0.95, z], c: 0x8f897d }); for (let i = 0; i < 5; i++) cw.cyl(0.9, 1.2, 4, 8, { p: [x0 + 3 + i * 5.2, -2.3, 0], c: 0x7d776c, s: [1, 1, 2] }); }
-  scene.add(inked(cw.build(), stoneMat({ block: [1.2, 0.8], moss: 0.7 }), 1));
-  STONES.forEach((L, i) => {
+  if (!FFA) for (const s of [-1, 1]) { const x0 = s < 0 ? -80 : 53, x1 = s < 0 ? -53 : 80; cw.ext(x0, x1, -0.5, 0.45, -2.6, 2.6, 0xa39c8e); for (let i = 0; i < 6; i++) for (const z of [-2.35, 2.35]) cw.box(0.6, 1.1, 0.5, { p: [x0 + 2.2 + i * 4.6, 0.95, z], c: 0x8f897d }); for (let i = 0; i < 5; i++) cw.cyl(0.9, 1.2, 4, 8, { p: [x0 + 3 + i * 5.2, -2.3, 0], c: 0x7d776c, s: [1, 1, 2] }); }
+  const deck = stoneMat({ block: [1.2, 0.8], moss: 0.7 }); if (!FFA) world.add(inked(cw.build(), deck, 1));
+  STONES.forEach((L, n) => {
+    // free for all: each isle is drawn about its own middle, then turned until its causeway meets the field
+    const I = ISLES[n], i = I.kind, scene = FFA ? new THREE.Group() : world; if (FFA) { scene.position.set(I.x, 0, I.z); scene.rotation.y = I.turn; world.add(scene); const q = new Geo(), o = i ? -1 : 1, X = (u) => o * u; q.ext(Math.min(X(17.6), X(39.6)), Math.max(X(17.6), X(39.6)), -0.5, 0.47, -2.6, 2.6, 0xa39c8e); for (let k = 0; k < 5; k++) { for (const z of [-2.35, 2.35]) q.box(0.6, 1.1, 0.5, { p: [X(19.6 + k * 4.6), 0.95, z], c: 0x8f897d }); if (k < 4) q.cyl(0.9, 1.2, 4, 8, { p: [X(22 + k * 5.2), -2.3, 0], c: 0x7d776c, s: [1, 1, 2] }); } scene.add(inked(q.build(), deck, 1)); }
     const g = new Geo(), glow = new Geo(), sx = i ? 1 : -1;
     for (const s of L) {
       const h = s.y1 - 0.5, tilt = Math.sin(s.k * 3.3) * 0.07, ry = -s.a;
-      g.at(s.x, 0.3, s.z, tilt, ry, tilt * 0.6); g.add(new THREE.CylinderGeometry(s.r * 0.72, s.r * 1.05, h, 6, 4), { p: [0, h / 2 - 0.2, 0], s: [0.62, 1, 1.15], c: i ? 0x8f9bb0 : 0x7f8a80, c2: i ? 0xc9d6ea : 0xa3ad98 }); if (i) g.ico(s.r * 0.9, 1, { p: [0, h - 0.2, 0], s: [0.62, 0.22, 1.1], c: 0xf4f9ff });
-      glow.at(s.x, 0.3, s.z, tilt, ry, tilt * 0.6); const gc = i ? 0xb98bff : 0x5ff0ff; for (let k = 0; k < (i ? 4 : 2); k++) { const y = h * (0.3 + k * 0.17); glow.torus(0.2, 0.032, { p: [-s.r * 0.6, y, 0], r: [0, Math.PI / 2, 0], c: gc }, k % 2 ? 4.4 : 6.28, 5, 12); glow.box(0.04, 0.3, 0.05, { p: [-s.r * 0.6, y + 0.26, 0.04], r: [k, 0, 0], c: gc }); }
+      g.at(FFA ? s.lx : s.x, 0.3, FFA ? s.lz : s.z, tilt, ry, tilt * 0.6); g.add(new THREE.CylinderGeometry(s.r * 0.72, s.r * 1.05, h, 6, 4), { p: [0, h / 2 - 0.2, 0], s: [0.62, 1, 1.15], c: i ? 0x8f9bb0 : 0x7f8a80, c2: i ? 0xc9d6ea : 0xa3ad98 }); if (i) g.ico(s.r * 0.9, 1, { p: [0, h - 0.2, 0], s: [0.62, 0.22, 1.1], c: 0xf4f9ff });
+      glow.at(FFA ? s.lx : s.x, 0.3, FFA ? s.lz : s.z, tilt, ry, tilt * 0.6); const gc = i ? 0xb98bff : 0x5ff0ff; for (let k = 0; k < (i ? 4 : 2); k++) { const y = h * (0.3 + k * 0.17); glow.torus(0.2, 0.032, { p: [-s.r * 0.6, y, 0], r: [0, Math.PI / 2, 0], c: gc }, k % 2 ? 4.4 : 6.28, 5, 12); glow.box(0.04, 0.3, 0.05, { p: [-s.r * 0.6, y + 0.26, 0.04], r: [k, 0, 0], c: gc }); }
     }
-    g.at(); glow.at(); const cx = sx * ISLE_X;
-    const glowM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35 }); W.isle[i].glow = glowM;
+    g.at(); glow.at(); const cx = FFA ? 0 : sx * ISLE_X;
+    const glowM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35 }); W.isle[n].glow = glowM;
     if (i === 0) {
       // the Kelpie: a water-horse rearing out of its pool
       g.cyl(2.1, 2.5, 1.0, 14, { p: [cx, 0.9, 0], c: 0x76837a }); g.torus(2.1, 0.22, { p: [cx, 1.4, 0], r: [Math.PI / 2, 0, 0], c: 0x93a08f }, 6.283, 6, 18);
@@ -258,7 +269,7 @@ function buildIsles(scene, W) {
     scene.add(inked(g.build(), i ? plain : stone, 1.2)); scene.add(new THREE.Mesh(glow.build(), glowM));
     // pillar of light while the event runs
     const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: uTime, uA: { value: 0 }, uC: { value: new THREE.Color(i ? 0xa56bff : 0x39dcf2) } }, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 vU;uniform float uT,uA;uniform vec3 uC;${NOISE}void main(){float n=vn(vec2(vU.x*14.,vU.y*9.-uT*1.4));float a=(1.-vU.y)*(.25+.5*step(.5,n));gl_FragColor=vec4(uC,a*uA*.5);}` });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.4, 90, 20, 1, true), bm); beam.position.set(cx, 45, 0); beam.visible = false; scene.add(beam); W.isle[i].beam = beam; W.isle[i].a = 0; W.isle[i].on = false;
-    W.tick.push((t, dt) => { const I = W.isle[i]; I.a += ((I.on ? 1 : 0) - I.a) * Math.min(1, dt * 1.5); bm.uniforms.uA.value = I.a; beam.visible = I.a > 0.02; glowM.opacity = 0.35 + I.a * 0.65 * (0.75 + 0.25 * Math.sin(t * 3)); });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.4, 90, 20, 1, true), bm); beam.position.set(cx, 45, 0); beam.visible = false; scene.add(beam); W.isle[n].beam = beam; W.isle[n].a = 0; W.isle[n].on = false;
+    W.tick.push((t, dt) => { const I = W.isle[n]; I.a += ((I.on ? 1 : 0) - I.a) * Math.min(1, dt * 1.5); bm.uniforms.uA.value = I.a; beam.visible = I.a > 0.02; glowM.opacity = 0.35 + I.a * 0.65 * (0.75 + 0.25 * Math.sin(t * 3)); });
   });
 }

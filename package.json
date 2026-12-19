@@ -8,7 +8,7 @@
     "build": "node build.js",
     "start": "node server/index.js",
     "dev": "node build.js && node server/index.js",
-    "test": "node test/rules.test.js",
+    "test": "node test/rules.test.js && node test/ffa.test.js",
     "simulate": "node test/simulate.mjs"
   },
   "engines": {

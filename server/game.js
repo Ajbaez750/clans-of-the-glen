@@ -1,44 +1,50 @@
-import { SWORD_X, swordBox, CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
+import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
 import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, ROLL, SWORD, WINTER } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
 const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD, GOLEM } = UNIT;
-const MON = (t) => t === GIANT || t === TROLL || t === HOUND || t === GOLEM;
+export const MON = (t) => t === GIANT || t === TROLL || t === HOUND || t === GOLEM;
 const SIEGE_T = (t) => t === RAM || t === CATAPULT;
-const r2 = (v) => Math.round(v * 100) / 100;
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const r2 = (v) => Math.round(v * 100) / 100;
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const CURS = ['fe', 'au', 'pe', 'ru'], between = ([a, b]) => a + Math.random() * (b - a);
-const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
-const TEAM_NAME = ['Red', 'Blue'];
+export const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 export const WAVE_EVERY = 30, RESPAWN = 5, INVULN = 3;
 
+/** One match. Two clans here; server/ffa.js builds the four-castle free-for-all on top of it. */
 export class Game {
+  get map() { return 'duel'; }
+  nameOf(t) { return ['Red', 'Blue'][t]; }
+  /** Every clan but t. */
+  foes(t) { return this.teams.filter((T) => T.t !== t); }
   constructor(size, { seed = Math.random() } = {}) {
+    useMap(this.map);
     this.size = size; this.time = -5; this.tick = 0; this.over = null;
     this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
-    this.gens = GENS.map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
-    this.sword = { st: 0, x: 0 }; // 0 asleep, 1 foretold, 2 in the stone, 3 taken
-    this.teams = [0, 1].map((t) => {
+    this.gens = ISLES.map((I) => GENS[I.kind]).map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
+    this.sword = { st: 0, x: 0, z: 0 }; // 0 asleep, 1 foretold, 2 in the stone, 3 taken
+    this.teams = ROT.map((_, t) => {
       const gh = 2000 + 350 * size;
       return {
         t, up: { armor: 0, damage: 0, hearth: 0, pillar: 0, forge: 0, mdmg: 0, mhp: 0, mwave: 0 },
         forge: { fe: 10, au: 0, pe: 0, ru: 0 }, chest: { fe: 0, au: 0, pe: 0, ru: 0 }, lid: false, dirty: true,
         gates: [this.struct('gate', t, gh, points[t].gates[0], 0), this.struct('gate', t, Math.round(gh * 0.8), points[t].gates[1], 1)],
         throne: this.struct('throne', t, 1000 + 350 * size, points[t].throne),
-        cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, CANNON_HP, c, i), { cd: 1 + i * 0.6, yaw: t ? Math.PI : 0, pitch: 0, lastHit: -99 })),
+        cannons: points[t].cannons.map((c, i) => Object.assign(this.struct('cannon', t, CANNON_HP, c, i), { cd: 1 + i * 0.6, yaw: faceOut(t), pitch: 0, lastHit: -99 })),
         guardRespawn: [], lastAlert: -99,
       };
     });
-    this.boxes = [[], []]; this.rebuildBoxes();
+    this.boxes = this.teams.map(() => []); this.rebuildBoxes();
   }
   struct(kind, team, hp, p, idx = 0) { return { kind, team, hp, max: hp, x: p.x, y: p.y ?? p.y0 ?? 0, z: p.z, idx, box: p.x0 !== undefined ? p : null, alive: true }; }
   emit(e) { this.ev.push(e); }
 
   // ------------------------------------------------------------ players
   addPlayer(id, name, team, bot = false) {
+    useMap(this.map);
     const p = {
       kind: 'p', id, name, team, bot, body: newBody(0, 0, 0), yaw: 0, pitch: 0, hp: PLAYER_HP, max: PLAYER_HP, alive: true,
       fe: 0, au: 0, pe: 0, ru: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 },
@@ -50,7 +56,7 @@ export class Game {
   spawn(p, first) {
     const pt = points[p.team].spawn, mates = [...this.players.values()].filter((q) => q.team === p.team), i = mates.indexOf(p);
     Object.assign(p.body, newBody(pt.x + (i - (mates.length - 1) / 2) * 2.6, 0.02, pt.z));
-    p.yaw = p.team === 0 ? 0 : Math.PI; p.hp = p.max; p.alive = true; p.invuln = INVULN; p.cd = 0; p.swing = null; p.queue.length = 0;
+    p.yaw = faceOut(p.team); p.hp = p.max; p.alive = true; p.invuln = INVULN; p.cd = 0; p.swing = null; p.queue.length = 0;
     this.emit({ e: 'spawn', id: p.id, yaw: p.yaw, first: first ? 1 : 0 });
   }
   ctxFor(p) {
@@ -61,11 +67,8 @@ export class Game {
   }
   rebuildBoxes() {
     this.ladders = this.props.filter((p) => p.type === 'ladder');
-    const walls = this.props.filter((p) => p.type === 'wall').map((p) => p.box); if (this.sword.st === 2) walls.push(swordBox(this.sword.x));
-    for (const t of [0, 1]) {
-      const en = this.teams[1 - t];
-      this.boxes[t] = [...walls, ...en.gates.filter((g) => g.hp > 0).map((g) => g.box)];
-    }
+    const walls = this.props.filter((p) => p.type === 'wall').map((p) => p.box); if (this.sword.st === 2) walls.push(swordBox(this.sword.x, this.sword.z));
+    for (const { t } of this.teams) this.boxes[t] = [...walls, ...this.foes(t).flatMap((en) => en.gates.filter((g) => g.hp > 0).map((g) => g.box))];
   }
   input(id, list) {
     const p = this.players.get(id); if (!p || p.bot || !Array.isArray(list)) return;
@@ -86,7 +89,7 @@ export class Game {
       return;
     }
     // regen: a slow trickle everywhere, better at home with the Hearth Blessing
-    const T = this.teams[p.team], home = toD(p.team, p.body.z) > 0 && Math.abs(p.body.x) < 33;
+    const T = this.teams[p.team], home = depthOf(p.team, p.body.x, p.body.z) > 0 && Math.abs(acrossOf(p.team, p.body.x, p.body.z)) < 33;
     p.hp = Math.min(p.max, p.hp + (0.7 + (home ? 4 * T.up.hearth : 0)) * DT);
     if (p.bot) { p.inp = botThink(this, p); this.applyInput(p, p.inp); }
     else {
@@ -100,7 +103,7 @@ export class Game {
     if (p.swing) { p.swing.t -= DT; if (p.swing.t <= 0) { const s = p.swing; p.swing = null; this.meleeHit(p, s.heavy); } }
     if (p.body.z > 175) p.body.z = 170;
     // raid or collect a forge: whoever stands there takes what has dropped
-    for (const t of [0, 1]) {
+    for (const { t } of this.teams) {
       const f = points[t].forge;
       if (p.body.y < 2 && (p.body.x - f.x) ** 2 + (p.body.z - f.z) ** 2 < 3.1 ** 2) {
         const F = this.teams[t].forge, near = [...this.players.values()].filter((q) => q.alive && (q.body.x - f.x) ** 2 + (q.body.z - f.z) ** 2 < 3.1 ** 2).length;
@@ -166,10 +169,10 @@ export class Game {
     this.addProp({ type: 'wall', team: p.team, hp: 260, max: 260, x, y, z, along, box: { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y - 0.5, y1: y + 2.1 } });
   }
   placeLadder(p) {
-    const et = 1 - p.team, b = p.body, d = toD(et, b.z), s = TEAM_SIGN[et];
-    let l = null;
-    if (b.y < 2) {
-      if (d < 0.2 && d > -4.2 && Math.abs(b.x) > 12.6 && Math.abs(b.x) < 27.2) l = { x: Math.sign(b.x) * Math.max(14.6, Math.abs(b.x)), z: toZ(et, -0.06), nx: 0, nz: -s, front: 1 };
+    const b = p.body; let l = null, et = 0;
+    if (b.y < 2) for (const { t } of this.foes(p.team)) {
+      const d = depthOf(t, b.x, b.z), lx = acrossOf(t, b.x, b.z); if (!(d < 0.2 && d > -4.2 && Math.abs(lx) > 12.6 && Math.abs(lx) < 27.2)) continue;
+      const [x, z] = toWorld(t, Math.sign(lx) * Math.max(14.6, Math.abs(lx)), -0.06), [nx, nz] = turn(t, 0, -1); l = { x, z, nx, nz, front: 1 }; et = t;
     }
     if (!l) return this.emit({ e: 'toast', to: p.id, m: "Stand at the foot of the enemy's front wall to raise a ladder." });
     const mine = this.ladders.filter((q) => q.team === p.team); if (mine.length >= 4) this.removeProp(mine[0]);
@@ -191,25 +194,29 @@ export class Game {
   meleeHit(p, heavy) {
     if (!p.alive) return;
     const pick = p.slot === 3, w = pick ? { dmg: 14, range: 3.1, arc: 0.4 } : WEAPONS[p.wep], pk = PICKS[p.pick];
-    const et = 1 - p.team, E = this.teams[et], base = w.dmg * this.dmgMul(p) * (heavy ? 1.75 : 1);
+    const foes = this.foes(p.team), base = w.dmg * this.dmgMul(p) * (heavy ? 1.75 : 1);
     let hits = 0; const maxHits = p.wep === 4 ? 99 : heavy ? 5 : 3;
-    for (const q of this.players.values()) if (q.team === et && q.alive && this.inArc(p, q.body.x, q.body.z, q.body.y, 0.45, w.range, w.arc)) { if (hits++ < maxHits) this.hurt(q, base, p, { melee: 1, heavy }); }
-    const us = this.units.filter((u) => u.team === et && u.hp > 0 && this.inArc(p, u.x, u.z, Math.abs(u.y - p.body.y) < UNITS[u.type].h ? p.body.y : u.y, UNITS[u.type].r, w.range, w.arc)).sort((a, b) => dist2(a, p.body) - dist2(b, p.body));
+    for (const q of this.players.values()) if (q.team !== p.team && q.alive && this.inArc(p, q.body.x, q.body.z, q.body.y, 0.45, w.range, w.arc)) { if (hits++ < maxHits) this.hurt(q, base, p, { melee: 1, heavy }); }
+    const us = this.units.filter((u) => u.team !== p.team && u.hp > 0 && this.inArc(p, u.x, u.z, Math.abs(u.y - p.body.y) < UNITS[u.type].h ? p.body.y : u.y, UNITS[u.type].r, w.range, w.arc)).sort((a, b) => dist2(a, p.body) - dist2(b, p.body));
     for (const u of us) if (hits++ < maxHits) this.hurt(u, base, p, { melee: 1 });
     // structures
     let structure = null;
-    const g = E.gates.find((g) => g.hp > 0 && p.body.y < 6 && this.boxDist(p, g.box) < w.range - 0.4 && this.facing(p, 0, g.box));
-    if (g) structure = [g, pick ? pk.gate : base * 0.2];
-    if (!structure && E.throne.hp > 0 && this.inArc(p, E.throne.x, E.throne.z, 0.9, 1.4, w.range, 0.1) && p.body.y < 4) structure = [E.throne, pick ? pk.gate : base];
-    if (!structure) for (const c of E.cannons) if (c.hp > 0 && this.inArc(p, c.x, c.z, c.y - 1, 1.5, w.range, 0.1)) { structure = [c, pick ? pk.cannon : base * 0.15]; break; }
-    if (!structure) for (const o of this.props) if (o.team === et && this.inArc(p, o.x, o.z, p.body.y, 1, w.range, 0.2)) { structure = [o, pick ? 90 : base * 1.3]; break; }
+    for (const E of foes) {
+      const g = E.gates.find((g) => g.hp > 0 && p.body.y < 6 && this.boxDist(p, g.box) < w.range - 0.4 && this.facing(p, 0, g.box));
+      if (g) structure = [g, pick ? pk.gate : base * 0.2];
+      if (!structure && E.throne.hp > 0 && this.inArc(p, E.throne.x, E.throne.z, 0.9, 1.4, w.range, 0.1) && p.body.y < 4) structure = [E.throne, pick ? pk.gate : base];
+      if (!structure) for (const c of E.cannons) if (c.hp > 0 && this.inArc(p, c.x, c.z, c.y - 1, 1.5, w.range, 0.1)) { structure = [c, pick ? pk.cannon : base * 0.15]; break; }
+      if (structure) break;
+    }
+    if (!structure) for (const o of this.props) if (o.team !== p.team && this.inArc(p, o.x, o.z, p.body.y, 1, w.range, 0.2)) { structure = [o, pick ? 90 : base * 1.3]; break; }
     if (structure) { this.hurt(structure[0], structure[1], p, { melee: 1, pick }); hits++; }
     this.emit({ e: 'swing', id: p.id, hit: hits, s: structure ? 1 : 0 });
   }
   /** Cailleach's Winter: from the 25th minute the old stones grow brittle, so sieges always end. */
   /** Frozen powder: how many times longer cannons take to reload, ever slower as winter deepens. */
-  get slowPowder() { const m = Math.max(0, this.time / 60 - WINTER); return 1 + 0.08 * m + 0.01 * m * m; }
-  get frost() { const m = Math.max(0, this.time / 60 - WINTER); return 1 + 0.3 * m + 0.035 * m * m; }
+  get winterAt() { return WINTER; }
+  get slowPowder() { const m = Math.max(0, this.time / 60 - this.winterAt); return 1 + 0.08 * m + 0.01 * m * m; }
+  get frost() { const m = Math.max(0, this.time / 60 - this.winterAt); return 1 + 0.3 * m + 0.035 * m * m; }
   boxDist(p, b) { const x = clamp(p.body.x, b.x0, b.x1), z = clamp(p.body.z, b.z0, b.z1); return Math.hypot(p.body.x - x, p.body.z - z); }
   facing(p, min, b) { const x = clamp(p.body.x, b.x0, b.x1) - p.body.x, z = clamp(p.body.z, b.z0, b.z1) - p.body.z, l = Math.hypot(x, z) || 1; return (x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw)) / l > min; }
   splash(src, x, y, z, r, dmg, k, structDmg = 0, skip = null) {
@@ -217,10 +224,11 @@ export class Game {
     for (const q of this.players.values()) if (q.team !== team && q.alive && q !== skip) { const d = Math.hypot(q.body.x - x, q.body.y + 0.8 - y, q.body.z - z); if (d < r) this.hurt(q, dmg * (1 - 0.5 * d / r), src, { k, from: { x, z } }); }
     for (const u of this.units) if (u.team !== team && u.hp > 0 && u !== skip) { const d = Math.hypot(u.x - x, (u.y + 0.8 - y) * 0.7, u.z - z) - UNITS[u.type].r; if (d < r) this.hurt(u, dmg * (1 - 0.5 * Math.max(0, d) / r), src, { k }); }
     if (structDmg) {
-      const E = this.teams[1 - team];
+      for (const E of this.foes(team)) {
       for (const g of E.gates) if (g.hp > 0 && y < 8) { const b = g.box, dd = Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)); if (dd < r) this.hurt(g, structDmg, src, {}); }
       for (const c of E.cannons) if (c.hp > 0 && Math.hypot(c.x - x, c.y - y, c.z - z) < r + 0.8) this.hurt(c, structDmg * 0.7, src, {});
       if (E.throne.hp > 0 && y < 5 && Math.hypot(E.throne.x - x, E.throne.z - z) < r) this.hurt(E.throne, structDmg * 0.6, src, {});
+      }
       for (const o of [...this.props]) if (o.team !== team && Math.hypot(o.x - x, o.z - z) < r + 0.5) this.hurt(o, structDmg * 1.5, src, {});
     }
   }
@@ -257,7 +265,7 @@ export class Game {
           const fe = big ? 40 : 3, au = big ? 12 : v.type === ARCHER || Math.random() < 0.34 ? 1 : 0; byP.fe += fe; byP.au += au; byP.dirty = true;
           this.emit({ e: 'got', id: byP.id, c: 'fe', n: fe }); if (au) this.emit({ e: 'got', id: byP.id, c: 'au', n: au });
         }
-        if (MON(v.type)) this.emit({ e: 'feed', m: `${byP ? byP.name : TEAM_NAME[1 - v.team]} slew ${TEAM_NAME[v.team]}'s ${SIEGE[['', '', 'giant', 'troll', 'hound', '', '', '', 'golem'][v.type]].name}`, team: 1 - v.team });
+        if (MON(v.type)) this.emit({ e: 'feed', m: `${byP ? byP.name : this.nameOf(src.team)} slew ${this.nameOf(v.team)}'s ${SIEGE[['', '', 'giant', 'troll', 'hound', '', '', '', 'golem'][v.type]].name}`, team: src.team });
         this.emit({ e: 'die', id: v.id });
       }
     } else if (v.kind === 'prop') { v.hp -= dmg; if (v.hp <= 0) this.removeProp(v); }
@@ -275,12 +283,13 @@ export class Game {
     if (byP && dmg >= 0.5) this.emit({ e: 'hit', to: byP.id, n: Math.round(dmg), x: r2(v.body ? v.body.x : v.box ? clamp(byP.body.x, v.box.x0, v.box.x1) : v.x), y: r2((v.body ? v.body.y : v.box ? byP.body.y : v.y) + (v.kind === 'u' ? UNITS[v.type].h : 1.9)), z: r2(v.body ? v.body.z : v.z), k: v.kind, kill: v.hp <= 0 ? 1 : 0 });
   }
   structDown(v, byP) {
-    v.hp = 0; v.alive = false; const n = TEAM_NAME[v.team];
+    v.hp = 0; v.alive = false; const n = this.nameOf(v.team);
     if (v.kind === 'gate') { this.rebuildBoxes(); this.emit({ e: 'down', k: 'gate', team: v.team, idx: v.idx, m: v.idx ? `${n}'s throne room stands open!` : `${n}'s front gate has fallen!` }); }
     else if (v.kind === 'cannon') this.emit({ e: 'down', k: 'cannon', team: v.team, idx: v.idx, m: `${n} lost a cannon turret` });
-    else if (v.kind === 'throne') { this.over = { winner: 1 - v.team, t: this.time }; this.emit({ e: 'down', k: 'throne', team: v.team, idx: 0, m: `${n}'s throne is destroyed!` }); this.emit({ e: 'over', winner: 1 - v.team, time: this.time }); }
+    else if (v.kind === 'throne') this.throneDown(v, n);
     if (byP && v.kind !== 'throne') { byP.au += 10; byP.dirty = true; this.emit({ e: 'got', id: byP.id, c: 'au', n: 10 }); }
   }
+  throneDown(v, n) { this.over = { winner: 1 - v.team, t: this.time }; this.emit({ e: 'down', k: 'throne', team: v.team, idx: 0, m: `${n}'s throne is destroyed!` }); this.emit({ e: 'over', winner: 1 - v.team, time: this.time }); }
   killPlayer(v, src, o) {
     v.hp = 0; v.alive = false; v.d++; v.respawn = RESPAWN + Math.min(13, Math.max(0, this.time - 240) / 75); // deaths cost more as the war goes on
     v.swing = null; v.blocking = false;
@@ -292,7 +301,7 @@ export class Game {
     v.fe = v.au = v.pe = v.ru = 0; v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
     if (src.kind === 'p' && src.alive) this.takeLoot(src, bag);
     this.dropBag(bag);
-    this.emit({ e: 'pdie', id: v.id, by: name, kt: killer ? killer.team : src.team ?? 1 - v.team });
+    this.emit({ e: 'pdie', id: v.id, by: name, kt: killer ? killer.team : src.team });
   }
 
   // ------------------------------------------------------------ loot
@@ -315,6 +324,7 @@ export class Game {
   nearChest(p) { const c = points[p.team].chest; return p.alive && p.body.y < 2.5 && (p.body.x - c.x) ** 2 + (p.body.z - c.z) ** 2 < 3.6 ** 2; }
   /** Open or shut the clan chest for one player. The lid stays up while anyone on the clan is using it. */
   useChest(id, open) {
+    useMap(this.map);
     const p = this.players.get(id); if (!p) return;
     p.atChest = !!open && this.nearChest(p); this.syncLid(p.team);
   }
@@ -324,14 +334,16 @@ export class Game {
   }
   /** Move n of a currency into the chest (n > 0) or out of it (n < 0). */
   moveChest(id, c, n) {
+    useMap(this.map);
     const p = this.players.get(id); if (!p || this.over || !CURS.includes(c) || !Number.isFinite(n)) return false;
     if (!this.nearChest(p)) { this.emit({ e: 'toast', to: id, m: 'Stand by your clan chest.', bad: 1 }); return false; }
     const T = this.teams[p.team]; n = Math.trunc(n);
     n = n > 0 ? Math.min(n, p[c]) : -Math.min(-n, T.chest[c]); if (!n) return false;
     p[c] -= n; T.chest[c] += n; p.dirty = T.dirty = true; return true;
   }
-  buy(id, item) {
-    const p = this.players.get(id); if (!p) return 'No player';
+  /** to: in a free-for-all, the clan a siege engine or monster is sent against. */
+  buy(id, item, to) {
+    useMap(this.map); const p = this.players.get(id); if (!p) return 'No player';
     const T = this.teams[p.team], m = points[p.team].shop, fail = (w) => { this.emit({ e: 'toast', to: id, m: w, bad: 1 }); return w; };
     if (!p.alive || this.over) return fail('You cannot buy right now.');
     if ((p.body.x - m.x) ** 2 + (p.body.z - m.z) ** 2 > 49 || p.body.y > 3) return fail('Stand near your merchant to trade.');
@@ -360,6 +372,7 @@ export class Game {
       p.con[item] += it.give; this.emit({ e: 'bought', id, item }); return null;
     }
     if (TEAMUP[item]) {
+      if (this.noUpgrade(item)) return fail('Not for sale in this mode.');
       const it = TEAMUP[item], l = T.up[item]; if (l >= it.cost.length) return fail('Fully upgraded.');
       if (!pay({ [it.cur]: it.cost[l] })) return fail('Not enough ' + this.short({ [it.cur]: 1 }) + '.');
       T.up[item]++; T.dirty = true; if (item === 'pillar') this.syncGuards(T);
@@ -367,25 +380,31 @@ export class Game {
     }
     if (SIEGE[item]) {
       const it = SIEGE[item];
-      if (item === 'giant' && this.teams[1 - p.team].gates.every((g) => g.hp <= 0)) return fail('No gates are left for a giant to break.');
+      const dest = this.sendTo(p, to); if (dest < 0) return fail('Choose who to send it to.');
+      if (item === 'giant' && this.teams[dest].gates.every((g) => g.hp <= 0)) return fail('No gates are left for a giant to break.');
       if (this.units.filter((u) => u.team === p.team && u.type >= 2 && u.type !== GUARD).length >= 5) return fail('Your siege force is at its limit of 5.');
       if (!pay(it.cost)) return fail('Not enough Cailleach Runes.');
       const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT, golem: GOLEM }[item];
-      this.addUnit(type, p.team, 0, 20);
+      this.addUnit(type, p.team, 0, 20).dest = dest;
       this.emit({ e: 'bought', id, item });
-      this.emit({ e: 'summon', team: p.team, type, monster: it.monster ? 1 : 0, m: it.monster ? `${TEAM_NAME[p.team]} has summoned a ${it.name}!` : `${TEAM_NAME[p.team]} has built a ${it.name}` }); return null;
+      this.emit({ e: 'summon', team: p.team, type, monster: it.monster ? 1 : 0, ...this.summonMsg(p, it, dest) }); return null;
     }
     return fail('Unknown item.');
   }
+  noUpgrade() { return false; }
+  sendTo(p) { return 1 - p.team; }
+  summonMsg(p, it) { return { m: it.monster ? `${this.nameOf(p.team)} has summoned a ${it.name}!` : `${this.nameOf(p.team)} has built a ${it.name}` }; }
   short(cost) { return Object.keys(cost).map((c) => ({ fe: 'iron', au: 'gold', pe: 'Kelpie Pearls', ru: 'Cailleach Runes' })[c]).join(' and '); }
 
   // ------------------------------------------------------------ minions
-  addUnit(type, team, x, d, y = 0) {
+  /** Where a unit mustered at (x, d) of its castle stands in the world. */
+  muster(team, x, d) { return [x, toZ(team, d)]; }
+  addUnit(type, team, x, d, y = 0, dest = 1 - team) {
     const s = UNITS[type], T = this.teams[team];
     // clans harden as the war drags on, and a breach of the enemy gate puts heart into them
-    const small = type <= ARCHER, age = Math.max(0, this.time / 60 - 4), fervor = small && this.teams[1 - team].gates[0].hp <= 0;
+    const small = type <= ARCHER, age = Math.max(0, this.time / 60 - 4), fervor = small && this.teams[dest].gates[0].hp <= 0, at = this.muster(team, x, d);
     const hp = s.hp * (small || type === GUARD ? 1 + 0.2 * T.up.mhp : 1) * (small ? (1 + 0.05 * age) * (fervor ? 1.6 : 1) : 1);
-    const u = { kind: 'u', id: this.nextId++, type, team, x, y, z: toZ(team, d), yaw: team === 0 ? 0 : Math.PI, hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null, pow: small ? (1 + 0.03 * age) * (fervor ? 1.35 : 1) : 1, sap: small ? 1 + 0.12 * age : 1 };
+    const u = { kind: 'u', id: this.nextId++, type, team, dest, x: at[0], y, z: at[1], yaw: faceOut(team), hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null, pow: small ? (1 + 0.03 * age) * (fervor ? 1.35 : 1) : 1, sap: small ? 1 + 0.12 * age : 1 };
     this.units.push(u); return u;
   }
   wave() {
@@ -406,10 +425,11 @@ export class Game {
       }
     });
   }
+  offField(x, z, ax) { return ax > 50; }
   /** Where may minions not stand? Cheap analytic version of the castle plan. */
   blocked(u, x, z) {
-    const t = z > 0 ? 0 : 1, d = toD(t, z), ax = Math.abs(x), lx = x * TEAM_SIGN[t], r = Math.min(0.9, UNITS[u.type].r);
-    if (d < -21.5) { if (ax > 50) return true; for (const c of midStatics) if (c.tag === 'rock' && (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true; return false; }
+    const t = sectorOf(x, z), d = depthOf(t, x, z), lx = acrossOf(t, x, z), ax = Math.abs(lx), r = Math.min(0.9, UNITS[u.type].r);
+    if (d < -21.5) { if (this.offField(x, z, ax)) return true; for (const c of midStatics) if (c.tag === 'rock' && (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2) return true; return false; }
     const T = this.teams[t];
     if (d < -8.5) return ax > 4.2 - Math.min(r, 0.6);
     if (d < 0) { if (ax > 39 || (ax > 11 && ax < 14 && d > -1.4)) return true; if ((ax - 8) ** 2 + (d + 1) ** 2 < (3.5 + r * 0.6) ** 2) return true; if ((ax - 34) ** 2 + (d + 2) ** 2 < 42) return true; return false; }
@@ -453,14 +473,14 @@ export class Game {
   }
   zone(x, z, y) {
     const k = zoneOf(x, z); if (!k) return 0;
-    const t = (k - 1) % 2, T = this.teams[t];
-    if (k > 2) return T.gates[1].hp > 0 ? k : T.gates[0].hp > 0 ? k - 2 : 0;
+    const N = this.teams.length, t = (k - 1) % N, T = this.teams[t];
+    if (k > N) return T.gates[1].hp > 0 ? k : T.gates[0].hp > 0 ? k - N : 0;
     return T.gates[0].hp > 0 ? k : 0;
   }
   acquire(u) {
     const s = UNITS[u.type], uz = this.zone(u.x, u.z), ranged = u.type === ARCHER || u.type === GUARD, now = this.time;
     const guard = u.type === GUARD;
-    const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && toD(u.team, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
+    const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && depthOf(u.team, v.x, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
     if (u.type === GIANT || u.type === RAM || u.type === CATAPULT || u.type === GOLEM) return null;
     // 1. locked on a high-health mob until it falls
     if (u.tgt && u.tgt.kind === 'u' && u.tgt.hp > 0 && MON(u.tgt.type) && dist2(u, u.tgt) < 900) return u.tgt;
@@ -472,6 +492,7 @@ export class Game {
       if (v.team === u.team || v.hp <= 0) continue;
       const d = dist2(u, v); if (d > 1225) continue;
       if (!seeU(v)) continue;
+      if (this.passing(u, v)) continue;
       if (v.type <= ARCHER) anyNear = true;
       const m = v.type === GIANT || v.type === TROLL || v.type === GOLEM;
       if (m && u.type <= ARCHER && d < 18 * 18 && d < md) { md = d; mon = v; }
@@ -486,7 +507,7 @@ export class Game {
       const pr = guard ? s.range : u.type === ARCHER ? 6 : 3;
       for (const q of this.players.values()) {
         if (q.team === u.team || !q.alive || !this.seePlayer(u, q, uz, ranged)) continue;
-        if (guard && !(toD(u.team, q.body.z) > -22 && toD(u.team, q.body.z) < 0)) continue;
+        if (guard && !(depthOf(u.team, q.body.x, q.body.z) > -22 && depthOf(u.team, q.body.x, q.body.z) < 0)) continue;
         const d = dist2(u, q.body); if (d < pr * pr && d < bd) { bd = d; best = q; }
       }
       if (best) return best;
@@ -494,6 +515,8 @@ export class Game {
     }
     return null;
   }
+  /** Two enemies who walk past each other without a fight. */
+  passing() { return false; }
   seePlayer(u, q, uz, ranged) { if (q.invuln > 0) return false; if (u.type === GUARD) return true; return this.zone(q.body.x, q.body.z) === uz && (Math.abs(q.body.y - u.y) < 2.6 || (ranged && Math.abs(q.body.y - u.y) < 16)); }
 
   stepUnit(u) {
@@ -512,13 +535,14 @@ export class Game {
       if (d - tr - s.r < s.range - 0.5) { if (u.cd <= 0) this.unitAttack(u, t, s); }
       else if (s.speed) this.walk(u, tp.x, tp.z, s);
     } else if (u.struct && u.struct.hp > 0) {
-      const g = u.struct, dx = clamp(u.x, g.x - 3, g.x + 3) - u.x, dz = g.z - u.z; u.face = Math.atan2(-dx * 0.5, -dz);
+      const g = u.struct, dx = clamp(u.x, g.x - 3, g.x + 3) - u.x, dz = g.z - u.z; u.face = Math.atan2(-dx * 0.5, -dz); if (this.atStruct(u, g, s)) return;
       if (u.cd <= 0) this.unitAttack(u, g, s);
       else if (u.type === WARRIOR && Math.abs(dz) > 1.9) this.walk(u, clamp(u.x, -3, 3), g.z, s);
     } else if (s.speed) { const g = this.goal(u); if (g) this.walk(u, g[0], g[1], s); }
     if (u.face !== undefined) { let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * (s.r > 1 ? 4 : 10)); }
     if (s.speed) u.y = this.unitY(u);
   }
+  atStruct() { return false; }
   /** Too big for a doorway, the golem curls into a boulder before an open one, rolls through and stands up again. True while it is busy with that. */
   stepRoll(u, s) {
     const t = u.z > 0 ? 0 : 1, d = toD(t, u.z), i = ROLL.doors.findIndex(([a, b]) => d > a && d < b), g = this.teams[t].gates[i], way = u.struct && u.struct.hp > 0 ? null : this.goal(u);
@@ -539,9 +563,9 @@ export class Game {
     return best;
   }
   unitY(u) {
-    const d = toD(u.z > 0 ? 0 : 1, u.z);
+    const t = sectorOf(u.x, u.z), d = depthOf(t, u.x, u.z);
     if (d > -21.2 && d < -8.8) return 0.12;
-    if (d > 65.5 && Math.abs(u.x) < 5) return d > 67.7 ? 0.9 : d > 66.6 ? 0.6 : 0.3;
+    if (d > 65.5 && Math.abs(acrossOf(t, u.x, u.z)) < 5) return d > 67.7 ? 0.9 : d > 66.6 ? 0.6 : 0.3;
     return terrain(u.x, u.z);
   }
   walk(u, tx, tz, s) {
@@ -568,9 +592,9 @@ export class Game {
     const dmg = t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate * u.sap : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
     const d = Math.hypot(tp.x - u.x, tp.z - u.z);
     if (u.type === ARCHER || u.type === GUARD) {
-      const T = d / 30 + 0.12; const jx = t.box ? clamp(u.x, -2.5, 2.5) : tp.x, ty = st ? 2.5 : tp.y + 1.2;
-      this.lobs.push({ t: T, dmg, v: t, src: u, x: jx, z: tp.z, k: 'arrow' });
-      return this.emit({ e: 'lob', k: 'arrow', a: [r2(u.x), r2(u.y + 1.5), r2(u.z)], b: [r2(jx), r2(ty), r2(tp.z)], T: r2(T) });
+      const T = d / 30 + 0.12; const [jx, jz] = this.aimAt(u, t, tp), ty = st ? 2.5 : tp.y + 1.2;
+      this.lobs.push({ t: T, dmg, v: t, src: u, x: jx, z: jz, k: 'arrow' });
+      return this.emit({ e: 'lob', k: 'arrow', a: [r2(u.x), r2(u.y + 1.5), r2(u.z)], b: [r2(jx), r2(ty), r2(jz)], T: r2(T) });
     }
     if (u.type === CATAPULT) {
       this.lobs.push({ t: 2.2, dmg, v: t, src: u, x: t.x, y: 2, z: t.z, r: 4, splash: 50, k: 'boulder' });
@@ -586,10 +610,13 @@ export class Game {
       this.splash(u, x, u.y, z, s.splash, s.dmg, 'golem'); if (st && t.hp > 0) this.hurt(t, dmg, u);
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'golem' });
     }
-    if (u.type === GIANT || u.type === RAM) { if (st) { this.hurt(t, dmg, u); this.emit({ e: 'slam', x: r2(u.x * 0.5), y: 1, z: r2(t.z), r: 3, k: u.type === RAM ? 'ram' : 'giant' }); } return; }
+    if (u.type === GIANT || u.type === RAM) { if (st) { this.hurt(t, dmg, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: u.type === RAM ? 'ram' : 'giant' }); } return; }
     if (!st && d > s.range + s.r + 1.6 + (t.kind === 'u' ? UNITS[t.type].r : 0.4)) return;
     this.hurt(t, dmg, u, { melee: 1 });
   }
+  /** Where on a target an archer's arrow lands: spread along a gate, dead centre on anything else. */
+  aimAt(u, t, tp) { return [t.box ? clamp(u.x, -2.5, 2.5) : tp.x, tp.z]; }
+  ramSpot(u, t) { return { x: r2(u.x * 0.5), z: r2(t.z) }; }
   separate() {
     const U = this.units, n = U.length, odd = this.tick & 1;
     for (let i = odd; i < n; i += 2) {
@@ -608,15 +635,17 @@ export class Game {
   // ------------------------------------------------------------ cannons, projectiles, objectives
   /** Can this cannon shoot at a spot? Only ever in the half-circle it faces, never behind it. Front pair: anyone outside the walls, right up to the front gate. Back pair: the courtyard. */
   cannonReach(T, c, x, y, z, isPlayer) {
-    const d = toD(T.t, z), ax = Math.abs(x);
-    const lean = this.cannonLean(T, c); if ((toD(T.t, c.z) - d) * Math.cos(lean) - (x - c.x) * TEAM_SIGN[T.t] * Math.sin(lean) <= 0) return false; // it cannot turn round
+    const d = depthOf(T.t, x, z), lx = acrossOf(T.t, x, z), ax = Math.abs(lx);
+    const lean = this.cannonLean(T, c); if ((depthOf(T.t, c.x, c.z) - d) * Math.cos(lean) - (lx - acrossOf(T.t, c.x, c.z)) * Math.sin(lean) <= 0) return false; // it cannot turn round
     if (c.idx >= 2) return d > 2 && d < 48.5 && ax < 28 && y < 6;
     if (((ax < 32.5 && d > 0 && d < 50) || (ax < 15.5 && d < 76 && d > 0)) && !(ax < 4 && d < 2.6 && y < 6)) return false; // past the gate, or up on the walls
-    if (isPlayer && !(d > -20 && ax < 52)) return false; // players only once they are over the moat bridge (or wading the moat)
-    return d < 90 && (x - c.x) ** 2 + (z - c.z) ** 2 < 62 ** 2;
+    if (isPlayer && !(d > -20 && ax < this.cannonSide)) return false; // players only once they are over the moat bridge (or wading the moat)
+    return d < 90 && (x - c.x) ** 2 + (z - c.z) ** 2 < this.cannonRange ** 2;
   }
+  get cannonRange() { return 62; }
+  get cannonSide() { return 52; }
   /** How far a cannon's forward direction leans toward the gate: front pair only. */
-  cannonLean(T, c) { return c.idx < 2 ? Math.sign(c.x * TEAM_SIGN[T.t]) * CANNON.tilt : 0; }
+  cannonLean(T, c) { return c.idx < 2 ? Math.sign(acrossOf(T.t, c.x, c.z)) * CANNON.tilt : 0; }
   /** Can this cannon fire on that player right now? */
   inSights(T, c, p) { return p.alive && !(p.invuln > 0) && this.players.get(p.id) === p && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true); }
   /** Whoever hurts a player in range of that clan's cannons draws their fire, whatever they were shooting at. */
@@ -640,7 +669,7 @@ export class Game {
       if (!best) continue; if (best.kind === 'p') c.focus = best;
       // the ball follows whoever it was fired at; only the back pair also bursts
       const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
-      const ahead = (T.t ? Math.PI : 0) + this.cannonLean(T, c), turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
+      const ahead = faceOut(T.t) + this.cannonLean(T, c), turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
       c.yaw = ahead + clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.55, 1.55); c.cd = (inner ? 2.2 : 2.4) * this.slowPowder; // powder freezes in the late winter, so the cannons slow down
       this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball', area: inner ? (isP ? 22 : 40) : 0 });
       this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), s: inner ? 1 : 0, c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
@@ -658,15 +687,17 @@ export class Game {
   }
   stepProj() {
     for (let i = this.proj.length - 1; i >= 0; i--) {
-      const p = this.proj[i]; p.life -= DT; let hit = null, dead = p.life <= 0; const et = 1 - p.team, E = this.teams[et];
+      const p = this.proj[i]; p.life -= DT; let hit = null, dead = p.life <= 0; const foes = this.foes(p.team);
       const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy, p.vz) * DT / 0.45));
       for (let k = 0; k < n && !dead; k++) {
         p.x += p.vx * DT / n; p.y += p.vy * DT / n; p.z += p.vz * DT / n;
-        for (const q of this.players.values()) if (q.team === et && q.alive && p.y > q.body.y - 0.1 && p.y < q.body.y + 2 && (p.x - q.body.x) ** 2 + (p.z - q.body.z) ** 2 < 0.36) { hit = q; break; }
-        if (!hit) for (const u of this.units) if (u.team === et && u.hp > 0) { const s = UNITS[u.type]; if (p.y > u.y - 0.1 && p.y < u.y + s.h && (p.x - u.x) ** 2 + (p.z - u.z) ** 2 < (s.r + 0.12) ** 2) { hit = u; break; } }
-        if (!hit) for (const c of E.cannons) if (c.hp > 0 && (p.x - c.x) ** 2 + (p.y - c.y - 0.8) ** 2 + (p.z - c.z) ** 2 < 2.6) { hit = c; break; }
+        for (const q of this.players.values()) if (q.team !== p.team && q.alive && p.y > q.body.y - 0.1 && p.y < q.body.y + 2 && (p.x - q.body.x) ** 2 + (p.z - q.body.z) ** 2 < 0.36) { hit = q; break; }
+        if (!hit) for (const u of this.units) if (u.team !== p.team && u.hp > 0) { const s = UNITS[u.type]; if (p.y > u.y - 0.1 && p.y < u.y + s.h && (p.x - u.x) ** 2 + (p.z - u.z) ** 2 < (s.r + 0.12) ** 2) { hit = u; break; } }
+        for (const E of foes) { if (hit) break;
+        for (const c of E.cannons) if (c.hp > 0 && (p.x - c.x) ** 2 + (p.y - c.y - 0.8) ** 2 + (p.z - c.z) ** 2 < 2.6) { hit = c; break; }
         if (!hit && E.gates[1].hp <= 0 && E.throne.hp > 0 && (p.x - E.throne.x) ** 2 + (p.z - E.throne.z) ** 2 < 2 && p.y < 5) hit = E.throne;
         if (!hit) for (const g of E.gates) if (g.hp > 0 && p.x > g.box.x0 && p.x < g.box.x1 && p.z > g.box.z0 && p.z < g.box.z1 && p.y < g.box.y1) { hit = g; break; }
+        }
         if (!hit) for (const o of this.props) if (o.type === 'wall' && p.x > o.box.x0 && p.x < o.box.x1 && p.z > o.box.z0 && p.z < o.box.z1 && p.y > o.box.y0 && p.y < o.box.y1) { hit = o; break; }
         if (hit || solidAt(p.x, p.y, p.z)) dead = true;
       }
@@ -680,35 +711,35 @@ export class Game {
       }
     }
   }
-  spawnOrb(ev) {
-    const a = Math.random() * Math.PI * 2, R = 4 + Math.random() * 9, x = (ev.side ? 1 : -1) * ISLE_X + Math.cos(a) * R, z = Math.sin(a) * R;
+  spawnOrb(ev, I) {
+    const a = Math.random() * Math.PI * 2, R = 4 + Math.random() * 9, x = I.x + Math.cos(a) * R, z = I.z + Math.sin(a) * R;
     const o = { id: this.nextId++, c: ev.cur, x, y: terrain(x, z) + 0.9, z, until: this.time + 180 };
     this.pickups.push(o); this.emit({ e: 'pk+', id: o.id, c: o.c, x: r2(x), y: r2(o.y), z: r2(z) });
   }
   /** Excalibur: foretold at 29:30, rises in its stone at 30:00. Hold the hilt for ten seconds without taking a scratch and it is yours. */
   stepSword() {
     const S = this.sword, t = this.time;
-    if (S.st === 0 && t >= SWORD.at - SWORD.warn) { S.st = 1; this.emit({ e: 'sword', st: 1, x: 0 }); }
-    if (S.st === 1 && t >= SWORD.at) { S.st = 2; S.x = SWORD_X[Math.random() < 0.5 ? 0 : 1]; this.rebuildBoxes(); this.emit({ e: 'sword', st: 2, x: S.x }); }
+    if (S.st === 0 && t >= SWORD.at - SWORD.warn) { S.st = 1; this.emit({ e: 'sword', st: 1, x: 0, z: 0 }); }
+    if (S.st === 1 && t >= SWORD.at) { S.st = 2; [S.x, S.z] = SWORDS[Math.floor(Math.random() * SWORDS.length)]; this.rebuildBoxes(); this.emit({ e: 'sword', st: 2, x: S.x, z: S.z }); }
     if (S.st !== 2) return;
     for (const p of this.players.values()) {
-      const b = p.body, ok = p.alive && (p.keys & K.USE) && !(p.keys & (K.ATTACK | K.BLOCK | K.HEAVY)) && !(b.stun > 0) && Math.hypot(b.x - S.x, b.z) < SWORD.reach && Math.abs(b.y - terrain(S.x, 0)) < 2;
+      const b = p.body, ok = p.alive && (p.keys & K.USE) && !(p.keys & (K.ATTACK | K.BLOCK | K.HEAVY)) && !(b.stun > 0) && Math.hypot(b.x - S.x, b.z - S.z) < SWORD.reach && Math.abs(b.y - terrain(S.x, S.z)) < 2;
       if (!ok) { if (p.pulling) { p.pulling = false; p.pull = 0; this.emit({ e: 'pull', id: p.id, on: 0 }); } continue; }
       if (!p.pulling) { p.pulling = true; p.pull = 0; const say = t - (p.pullSaid ?? -99) > 12; if (say) p.pullSaid = t; this.emit({ e: 'pull', id: p.id, on: 1, say: say ? 1 : 0 }); }
       p.pull += DT; if (p.pull < SWORD.pull) continue;
       for (const q of this.players.values()) if (q.pulling) { q.pulling = false; q.pull = 0; this.emit({ e: 'pull', id: q.id, on: 0 }); }
       S.st = 3; this.rebuildBoxes(); p.wep = 4; p.slot = 1; p.dirty = p.info = true;
-      this.emit({ e: 'sword', st: 3, x: S.x }); this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has pulled Excalibur from the stone!` }); return;
+      this.emit({ e: 'sword', st: 3, x: S.x, z: S.z }); this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has pulled Excalibur from the stone!` }); return;
     }
   }
   /** A pearl every 30 s from the start, a rune every 45 s from 10:00, and now and then a surge nobody sees coming. */
   stepGens() {
     const t = this.time;
-    GENS.forEach((ev, i) => {
-      const S = this.gens[i];
-      if (t >= S.next) { S.next += ev.every; this.spawnOrb(ev); }
+    ISLES.forEach((I, i) => {
+      const ev = GENS[I.kind], S = this.gens[i];
+      if (t >= S.next) { S.next += ev.every; this.spawnOrb(ev, I); }
       if (t >= S.surgeAt) { S.surgeAt = t + between(SURGE.gap); S.left = SURGE.count; S.drip = t; S.on = true; this.emit({ e: 'surge', i, on: 1 }); }
-      if (S.left > 0 && t >= S.drip) { S.left--; S.drip += SURGE.over / SURGE.count; this.spawnOrb(ev); }
+      if (S.left > 0 && t >= S.drip) { S.left--; S.drip += SURGE.over / SURGE.count; this.spawnOrb(ev, I); }
       if (S.on && !S.left && t > S.drip + 8) { S.on = false; this.emit({ e: 'surge', i, on: 0 }); }
     });
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -719,17 +750,18 @@ export class Game {
     }
   }
   step() {
-    this.tick++; this.time += DT;
+    useMap(this.map); this.tick++; this.time += DT;
     if (this.over) { for (const p of this.players.values()) p.queue.length = 0; return; }
     for (const p of this.players.values()) this.stepP(p);
     if (this.time < 0) return;
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
-    if (!this.winter && this.time > WINTER * 60) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
+    if (!this.winter && this.time > this.winterAt * 60) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
     this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepGens(); this.stepSword(); this.stepBags();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
     for (const T of this.teams) {
+      if (T.out) continue;
       const l = T.up.forge, make = (c, n) => (T.forge[c] = Math.min(FORGE.cap[c], T.forge[c] + n * DT));
       make('fe', (0.85 + 0.35 * this.size) * FORGE.iron[l]); make('au', (0.1 + 0.055 * this.size) * FORGE.gold[l]);
       if (FORGE.pearl[l]) make('pe', 1 / FORGE.pearl[l]); if (FORGE.rune[l]) make('ru', 1 / FORGE.rune[l]);
@@ -742,10 +774,10 @@ export class Game {
     const U = this.units, b = Buffer.allocUnsafe(6 + U.length * 14);
     b.writeUInt8(1, 0); b.writeUInt32LE(this.tick, 1); b.writeUInt8(U.length, 5); let o = 6;
     for (const u of U) {
-      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5) | (u.roll ? 128 : 0), o + 2);
+      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | ((u.team & 1) << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5) | (u.roll ? 128 : 0), o + 2);
       b.writeInt16LE(Math.round(u.x * 100), o + 3); b.writeInt16LE(Math.round(u.y * 100), o + 5); b.writeInt16LE(Math.round(u.z * 100), o + 7);
       b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9); b.writeUInt8(Math.max(1, Math.round(u.hp / u.max * 255)), o + 10);
-      b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(0, o + 13); o += 14;
+      b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(u.team >> 1, o + 13); o += 14;
     }
     return b;
   }
@@ -762,6 +794,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), sword: [this.sword.st, this.sword.x], surge: this.gens.map((s) => (s.on ? 1 : 0)) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), sword: [this.sword.st, this.sword.x, this.sword.z], surge: this.gens.map((s) => (s.on ? 1 : 0)) };
   }
 }

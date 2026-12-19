@@ -1,5 +1,6 @@
 // Computer-controlled players. They use exactly the same inputs a human sends.
-import { points, toZ, toD, ISLE_X, TEAM_SIGN } from '../shared/map.js';
+import { points, toZ, toD, toWorld, depthOf, ISLE_X, TEAM_SIGN } from '../shared/map.js';
+import { ffaRoute, ffaRegion, ffaDecide, rivalOf } from './ffabot.js';
 import { K } from '../shared/physics.js';
 import { WINTER, GENS, SIEGE, UNITS, TEAMUP, UNIT } from '../shared/items.js';
 
@@ -41,22 +42,23 @@ export function botThink(g, p) {
   const inp = { mx: 0, mz: 0, yaw: p.yaw, pitch: 0, k: 0, s: p.slot };
   if (a.seed === undefined) { a.seed = Math.random(); a.skill = 0.45 + Math.random() * 0.35; a.next = 0; a.mode = 'gather'; a.until = 30 + a.seed * 10; }
   if (now < 0) return inp;
-  const my = g.teams[p.team], en = g.teams[1 - p.team], et = 1 - p.team, P = points[p.team], home = region(b.x, b.z) === 'c' + p.team && toD(p.team, b.z) > 5;
+  const ffa = g.map === 'ffa', my = g.teams[p.team], en = g.teams[ffa ? rivalOf(g, p) : 1 - p.team], P = points[p.team], home = (ffa ? ffaRegion : region)(b.x, b.z) === 'c' + p.team && depthOf(p.team, b.x, b.z) > 5;
 
-  if (now > a.next) { a.next = now + 0.35 + a.seed * 0.2; decide(g, p, a, my, en, home); }
+  if (now > a.next) { a.next = now + 0.35 + a.seed * 0.2; (ffa ? ffaDecide : decide)(g, p, a, my, en, home); }
 
   // nearest threat
   let foe = null, fd = a.mode === 'gather' ? 7 : 11;
   const z0 = g.zone(b.x, b.z);
   for (const q of g.players.values()) if (q.team !== p.team && q.alive && q.invuln <= 0 && Math.abs(q.body.y - b.y) < 3 && g.zone(q.body.x, q.body.z) === z0) { const d = D(q.body, b); if (d < fd + 3) { fd = Math.min(fd, d); foe = q; } }
   if (!foe && a.mode !== 'event' && a.mode !== 'sword') for (const u of g.units) if (u.team !== p.team && u.type !== UNIT.GUARD && Math.abs(u.y - b.y) < 2 && g.zone(u.x, u.z) === z0) { const d = D(u, b) - UNITS[u.type].r; if (d < fd) { fd = d; foe = u; } }
+  if (ffa && a.dash && foe && fd > 2.6) foe = null; // the way to the throne is open: run for it
   const low = p.hp < 30 + a.seed * 20;
   if (low && a.mode !== 'gather' && !(foe && fd < 4)) { a.mode = 'gather'; a.until = now + 16; }
   if (p.hp < 85 && p.con.haggis && !(foe && fd < 4)) { inp.s = 7; inp.k |= (g.tick & 8) ? K.ATTACK : 0; return inp; }
 
   let tx, tz, stop = 0.8, look = null;
   const goal = a.goal || { x: P.spawn.x, z: P.spawn.z };
-  [tx, tz] = route(g, p, goal.x, goal.z); if (tx === goal.x && tz === goal.z) stop = goal.stop ?? 0.8;
+  [tx, tz] = (ffa ? ffaRoute : route)(g, p, goal.x, goal.z); if (tx === goal.x && tz === goal.z) stop = goal.stop ?? 0.8;
 
   const bag = !foe && g.bags.find((q) => D(q, b) < 12 && Math.abs(q.y - b.y) < 2 && g.zone(q.x, q.z) === z0 && now - q.from > 0.6 && now - q.from < 25);
   if (bag) { tx = bag.x; tz = bag.z; stop = 0.3; }
@@ -89,7 +91,7 @@ export function botThink(g, p) {
     if ((a.stuck || 0) > now) { inp.mx += a.side * 1.4; inp.mz = Math.max(inp.mz * 0.3, 0.2); inp.k |= K.JUMP; }
     if (b.y < -0.9) inp.k |= K.JUMP;
   } else a.px = undefined;
-  if (a.mode === 'sword' && !foe && Math.hypot(b.x - g.sword.x, b.z) < 2.6) { inp.mx = inp.mz = 0; inp.k = K.USE; }
+  if (a.mode === 'sword' && !foe && Math.hypot(b.x - g.sword.x, b.z - g.sword.z) < 2.6) { inp.mx = inp.mz = 0; inp.k = K.USE; }
   inp.ay = inp.yaw; inp.ap = inp.pitch;
   return inp;
 }
@@ -138,25 +140,25 @@ function decide(g, p, a, my, en, home) {
     else a.goal = { x: (a.seed - 0.5) * 3, z: toZ(et, 68), hit: 1, r: 3.8, stop: 1 };
   }
 }
-const blessings = (my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge', 'mdmg', 'mhp', 'mwave'].filter((k) => TEAMUP[k].cost[my.up[k]] <= pe);
+const blessings = (g, my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge', 'mdmg', 'mhp', 'mwave'].filter((k) => !g.noUpgrade(k) && TEAMUP[k].cost[my.up[k]] <= pe);
 const hasHuman = (g, p) => [...g.players.values()].some((q) => q.team === p.team && !q.bot);
 /** Pearls and runes go to the clan chest. With people on the team it is theirs to spend; a clan of bots takes them out again once something can be bought. */
-function banking(g, p, a, my) {
-  if ((a.carry || 0) > g.time) { a.goal = { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 26.5), stop: 1 }; return true; }
-  const pe = p.pe + my.chest.pe, ru = p.ru + my.chest.ru, rich = !hasHuman(g, p) && (blessings(my, pe).length || ru >= (a.save || 5));
+export function banking(g, p, a, my) {
+  if ((a.carry || 0) > g.time) { const [x, z] = toWorld(p.team, 12.5, 26.5); a.goal = { x, z, stop: 1 }; return true; }
+  const pe = p.pe + my.chest.pe, ru = p.ru + my.chest.ru, rich = !hasHuman(g, p) && (blessings(g, my, pe).length || ru >= (a.save || 5));
   if (!p.pe && !p.ru && !rich) return false;
   if (!g.nearChest(p)) { const c = points[p.team].chest; a.goal = { x: c.x, z: c.z, stop: 2 }; return true; }
   for (const c of ['pe', 'ru']) g.moveChest(p.id, c, rich ? -1e6 : 1e6);
   if (rich) a.carry = g.time + 14;
   return rich;
 }
-function shop(g, p, a, my, en) {
+export function shop(g, p, a, my, en) {
   const s = points[p.team].shop; if (Math.hypot(p.body.x - s.x, p.body.z - s.z) > 6.8) return;
   const can = (c) => Object.entries(c).every(([k, v]) => p[k] >= v);
-  const tryBuy = (id, cost) => { if (can(cost)) { g.buy(p.id, id); return true; } return false; };
+  const tryBuy = (id, cost) => { if (can(cost)) { g.buy(p.id, id, p.ai.et); return true; } return false; };
   if (!hasHuman(g, p)) {
     if (p.ru >= (a.save || 5)) { const opts = Object.keys(SIEGE).map((k) => [k, SIEGE[k].cost.ru]).filter((o) => o[1] <= p.ru).sort((x, y) => y[1] - x[1]), o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
-    const ks = blessings(my, p.pe), k = ks[Math.floor(Math.random() * ks.length)]; if (k && tryBuy(k, { pe: TEAMUP[k].cost[my.up[k]] })) return;
+    const ks = blessings(g, my, p.pe), k = ks[Math.floor(Math.random() * ks.length)]; if (k && tryBuy(k, { pe: TEAMUP[k].cost[my.up[k]] })) return;
   }
   if (p.hp < 95 && p.con.haggis < 2 && tryBuy('haggis', { fe: 18 })) return;
   if (!p.pick && tryBuy('pick1', { fe: 60 })) return;

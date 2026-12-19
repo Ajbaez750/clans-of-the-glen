@@ -1,7 +1,7 @@
 // Castle visuals: curtain walls, towers, battlements, throne hall and original stained glass.
 import * as THREE from 'three';
-import { BACK, CHEST, BUTTRESS_D, STAIRS, CANNON, toZ, TEAM_SIGN, WALL_Y, points, STAIR_R, STAIR_TURNS } from '../../shared/map.js';
-import { Geo, toon, inked, stoneMat, outlineMat, uTime, TEAM, mixc, shade } from './toon.js';
+import { BACK, CHEST, BUTTRESS_D, STAIRS, CANNON, WALL_Y, G, FFA, points, toWorld, faceOut, STAIR_R, STAIR_TURNS } from '../../shared/map.js';
+import { Geo, toon, inked, stoneMat, outlineMat, uTime, TEAM, pal, mixc, shade } from './toon.js';
 
 const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
 
@@ -65,14 +65,14 @@ function lancetGeo(w, h) { const s = new THREE.Shape(archPts(w, h).map((p) => ne
 
 // ================================================================ castle
 export function buildCastles(scene, W, quality) {
-  const out = [0, 1].map((t) => buildCastle(scene, W, t, quality)); return out;
+  const out = points.map((_, t) => buildCastle(scene, W, t, quality)); return out;
 }
 function buildCastle(world, W, t, quality) {
-  // drawn once in the red castle's place, then turned half a circle for blue
-  const scene = new THREE.Group(); scene.rotation.y = t ? Math.PI : 0; world.add(scene);
-  const C = { t, gates: [], cannons: [] }, s = 1, tc = TEAM[t], Z = (d) => toZ(0, d), [B0, B1] = BACK, [S1, S2] = STAIRS.map((q) => q[1]);
+  // drawn once in the first castle's place, then turned: half a circle for blue, quarter turns in a free for all
+  const scene = new THREE.Group(); scene.rotation.y = faceOut(t); world.add(scene); const odd = t % 2;
+  const C = { t, gates: [], cannons: [] }, s = 1, tc = TEAM[pal(t)], Z = (d) => G + d, [B0, B1] = BACK, [S1, S2] = STAIRS.map((q) => q[1]);
   const S = new Geo(), P = new Geo(), I = new Geo(), E = new Geo(); // stone, painted parts, interior stone, things that glow
-  const base = t === 0 ? 0xa08c7c : 0x8f939c, lite = t === 0 ? 0xbba794 : 0xaab0b8, dark = t === 0 ? 0x7d6a5e : 0x6c717c;
+  const [base, lite, dark] = tc.stone || (t === 0 ? [0xa08c7c, 0xbba794, 0x7d6a5e] : [0x8f939c, 0xaab0b8, 0x6c717c]);
   const ext = (g, x0, x1, d0, d1, y0, y1, c) => { const a = Z(d0), b = Z(d1); g.ext(x0, x1, y0, y1, Math.min(a, b), Math.max(a, b), c); };
   const crenX = (x0, x1, d0, d1, y, g = S) => { ext(g, x0, x1, d0, d1, y, y + 0.55, lite); const L = x1 - x0, n = Math.max(1, Math.round(L / 2.1)), st = L / n; for (let i = 0; i < n; i++) ext(g, x0 + i * st + st * 0.2, x0 + i * st + st * 0.82, d0, d1, y + 0.55, y + 1.45, base); };
   const crenD = (d0, d1, x0, x1, y, g = S) => { ext(g, x0, x1, d0, d1, y, y + 0.55, lite); const L = d1 - d0, n = Math.max(1, Math.round(L / 2.1)), st = L / n; for (let i = 0; i < n; i++) ext(g, x0, x1, d0 + i * st + st * 0.2, d0 + i * st + st * 0.82, y + 0.55, y + 1.45, base); };
@@ -147,11 +147,11 @@ function buildCastle(world, W, t, quality) {
     P.box(0.1, 0.1, 0.5, { p: [x - 0.6 * sx, 3.4, z], c: 0x2a2630 }); P.cyl(0.2, 0.1, 0.3, 6, { p: [x - 0.75 * sx, 3.5, z], c: 0x2a2630 }); E.ico(0.18, 1, { p: [x - 0.75 * sx, 3.85, z], s: [1, 1.6, 1], c: 0xffa53a, c2: 0xfff0a0 }); C.torch.push([x - 0.75 * sx, 4.0, z]); }
   // glass
   const win = (name, w, h, x, y, z, ry, inner = true) => { const g = lancetGeo(w, h), m = glassMat(name, inner); const M = new THREE.Mesh(g, m); M.position.set(x, y, z); M.rotation.y = ry; scene.add(M); const fr = archPts(w + 0.16, h + 0.1).map((p) => [p[0], p[1], 0]); fr.push(fr[0]); const G2 = inner ? I : S; G2.at(x, y - 0.05, z, 0, ry, 0); for (let i = 0; i < fr.length - 1; i++) { const a = fr[i], b = fr[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); G2.box(L + 0.16, 0.26, 0.36, { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0], r: [0, 0, Math.atan2(b[1] - a[1], b[0] - a[0])], c: inner ? il : lite }); } G2.at(); };
-  const names = t ? [['lady', 'nessie', 'thistle', 'unicorn'], ['cross', 'stag', 'lady', 'nessie']] : [['stag', 'thistle', 'cross', 'lady'], ['unicorn', 'nessie', 'stag', 'thistle']];
+  const names = odd ? [['lady', 'nessie', 'thistle', 'unicorn'], ['cross', 'stag', 'lady', 'nessie']] : [['stag', 'thistle', 'cross', 'lady'], ['unicorn', 'nessie', 'stag', 'thistle']];
   const ds = [51.9, 58.5, 65.5, 71.5]; for (const sx of [-1, 1]) ds.forEach((d, i) => { const n = names[sx < 0 ? 0 : 1][i]; win(n, i === 3 || !i ? 2.7 : 3.7, 7.6, 13.44 * sx, 1.7, Z(d), -sx * Math.PI / 2); if (i < 3) win(n, i ? 3.7 : 2.7, 7.6, 15.06 * sx, 1.7, Z(d), sx * Math.PI / 2, false); if (quality) shaft(13.2 * sx, Z(d), sx, n, i === 0 ? 2.5 : 3.5); });
-  const back = s > 0 ? Math.PI : 0; for (const [x, n, w] of [[-11, 'thistle', 2.6], [-7.6, t ? 'stag' : 'nessie', 2.9], [7.6, t ? 'unicorn' : 'lady', 2.9], [11, 'cross', 2.6]]) win(n, w, 8, x, 1.9, Z(73.42), back);
+  const back = s > 0 ? Math.PI : 0; for (const [x, n, w] of [[-11, 'thistle', 2.6], [-7.6, odd ? 'stag' : 'nessie', 2.9], [7.6, odd ? 'unicorn' : 'lady', 2.9], [11, 'cross', 2.6]]) win(n, w, 8, x, 1.9, Z(73.42), back);
   const rose = (n, r, x, y, z, ry, g2) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), glassMat(n, true)); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); g2.torus(r + 0.1, 0.22, { p: [x, y, z], r: [0, ry, 0], c: il }, 6.2832, 7, 30); };
-  rose(t ? 'rose2' : 'rose1', 3.3, 0, 7.5, Z(73.4), back, I); rose(t ? 'rose1' : 'rose2', 1.95, 0, 9.1, Z(49.58), back + Math.PI, I); rose(t ? 'rose1' : 'rose2', 1.8, 0, 9.0, Z(B0 - 0.06), back, S);
+  rose(odd ? 'rose2' : 'rose1', 3.3, 0, 7.5, Z(73.4), back, I); rose(odd ? 'rose1' : 'rose2', 1.95, 0, 9.1, Z(49.58), back + Math.PI, I); rose(odd ? 'rose1' : 'rose2', 1.8, 0, 9.0, Z(B0 - 0.06), back, S);
   for (const sx of [-1, 1]) { win(sx < 0 ? 'thistle' : 'cross', 2.6, 6.8, 8.6 * sx, 2.2, Z(49.56), back + Math.PI); win(sx < 0 ? 'thistle' : 'cross', 2.2, 6, 6.6 * sx, 3, Z(B0 - 0.06), back, false); }
   for (const d of [58.5, 65.5]) { const m = new THREE.Mesh(new THREE.CircleGeometry(2.3, 36), glassMat(d < 60 ? 'rose2' : 'rose1', true)); m.position.set(0, 11.15, Z(d)); m.rotation.x = Math.PI / 2; scene.add(m); I.torus(2.4, 0.2, { p: [0, 11.15, Z(d)], r: [Math.PI / 2, 0, 0], c: 0xe9b93c }, 6.2832, 6, 28); }
   // a painted night sky between the ribs
@@ -211,14 +211,15 @@ function buildCastle(world, W, t, quality) {
     // iron bars on the outer face, lifting into the arch
     const g = new Geo(), step = (w - 1.2) / 6; for (let i = 0; i < 7; i++) { const x = -w / 2 + 0.6 + i * step; g.box(0.2, h, 0.2, { p: [x, h / 2, 0], c: 0x34333f }); g.cone(0.15, 0.4, 4, { p: [x, 0.1, 0], r: [Math.PI, 0, 0], c: 0x34333f }); } for (let j = 0; j < 5; j++) g.box(w, 0.18, 0.18, { p: [0, 0.8 + j * (h - 1.6) / 4, 0], c: 0x34333f });
     const port = inked(g.build(), mat, 1); port.position.z = k ? -0.62 : -0.75; gate.add(port);
-    gate.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(gate); C.gates.push({ mesh: gate, mat, leaves, port, lz: gate.position.z, z: gate.position.z * TEAM_SIGN[t], shake: 0, open: 0, want: 0 });
+    gate.position.set(0, 0, Z(k ? 48.75 : 2.2)); scene.add(gate); C.gates.push({ mesh: gate, mat, leaves, port, lz: gate.position.z, x: toWorld(t, 0, gate.position.z - G)[0], z: toWorld(t, 0, gate.position.z - G)[1], d: gate.position.z - G, shake: 0, open: 0, want: 0 });
   }
   // ---- cannons
-  for (let i = 0; i < 4; i++) { const p = points[t].cannons[i], c = cannonMesh(tc, 1.25); c.root.position.set(p.x, p.y - 0.05, p.z); c.root.rotation.y = t ? Math.PI : 0; c.yaw = c.want = c.root.rotation.y; world.add(c.root); C.cannons.push(c); }
+  for (let i = 0; i < 4; i++) { const p = points[t].cannons[i], c = cannonMesh(tc, 1.25); c.root.position.set(p.x, p.y - 0.05, p.z); c.root.rotation.y = faceOut(t); c.yaw = c.want = c.root.rotation.y; world.add(c.root); C.cannons.push(c); }
   // ---- cloth: flags and drapes wave in the vertex shader
   const cloth = (w, h, sx, tex, hang) => { const g = new THREE.PlaneGeometry(w, h, 10, 8); g.translate(hang ? 0 : w / 2, hang ? -h / 2 : 0, 0); const m = new THREE.MeshToonMaterial({ map: tex, side: THREE.DoubleSide, gradientMap: pm.gradientMap }); m.onBeforeCompile = (q) => { q.uniforms.uT = uTime; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 o0=(modelMatrix*vec4(0.,0.,0.,1.)).xyz; float k=${hang ? '-position.y/' + h.toFixed(1) : 'position.x/' + w.toFixed(1)}; transformed.z+=sin(${hang ? 'position.y*1.6+position.x*.8' : 'position.x*4.2'}-uT*${hang ? '1.8' : '6.'}+o0.x)*k*${hang ? '.16' : '.22'};${hang ? '' : 'transformed.y-=k*k*.18;'}`); }; m.customProgramCacheKey = () => 'cloth' + w + hang; return new THREE.Mesh(g, m); };
-  const ft = bannerTex(t, false), dt2 = bannerTex(t, true); for (const [x, y, z, w] of C.flags) { const f = cloth(w, w * 0.6, 1, ft, false); f.position.set(x, y, z); f.rotation.y = -0.5; scene.add(f); } for (const [x, y, z, w, h] of C.drapes) { const f = cloth(w, h, 1, dt2, true); f.position.set(x, y, z); if (s > 0) f.rotation.y = Math.PI; f.castShadow = true; scene.add(f); }
-  const turn = TEAM_SIGN[t]; C.chest.pos = [CHEST.x * turn, 0.8, Z(CHEST.d) * turn]; C.torch = C.torch.map((q) => [q[0] * turn, q[1], q[2] * turn]); C.thronePos = new THREE.Vector3(0, 0.9, Z(70.3) * turn); // world positions for effects
+  const ft = bannerTex(pal(t), false), dt2 = bannerTex(pal(t), true); for (const [x, y, z, w] of C.flags) { const f = cloth(w, w * 0.6, 1, ft, false); f.position.set(x, y, z); f.rotation.y = -0.5; scene.add(f); } for (const [x, y, z, w, h] of C.drapes) { const f = cloth(w, h, 1, dt2, true); f.position.set(x, y, z); if (s > 0) f.rotation.y = Math.PI; f.castShadow = true; scene.add(f); }
+  const place = (q) => { const [x, z] = toWorld(t, q[0], q[2] - G); return [x, q[1], z]; };
+  C.chest.pos = place([CHEST.x, 0.8, Z(CHEST.d)]); C.torch = C.torch.map(place); C.thronePos = new THREE.Vector3(...place([0, 0.9, Z(70.3)])); // world positions for effects
   return C;
 
   function shaft(x, z, sx, name, w) {

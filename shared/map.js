@@ -1,19 +1,51 @@
 // World geometry shared by the server simulation and the client.
 // Local castle coordinates: x across, d = metres behind the outer face of the front wall
 // (d < 0 is towards the battlefield). World z = sign * (G + d).
-export const G = 70;
+//
+// There are two maps. 'duel' is the original glen with two castles facing each other. 'ffa' is the free-for-all glen: four castles round a
+// crossroads with an isle in every corner. Everything below that can differ (G, castles, points, ...) belongs to the map in use; useMap() swaps
+// it. The server runs matches of both kinds side by side, so each Game selects its own map before it does anything.
+export let FFA = false;
+export let G = 70;
 export const WALL_Y = 10;
 export const TEAM_SIGN = [1, -1]; // 0 = red (+z), 1 = blue (-z)
-export const toZ = (t, d) => TEAM_SIGN[t] * (G + d);
+/** How many quarter turns each castle is rotated from the first, which lies towards +z. Going round: +z, +x, -z, -x. */
+export let ROT = [0, 2];
+export const toZ = (t, d) => TEAM_SIGN[t] * (G + d); // two-castle map only
 export const toD = (t, z) => TEAM_SIGN[t] * z - G;
+/** Local castle coordinates of a world point: how far across (as its defenders' plan has it), and how deep. */
+export const acrossOf = (t, x, z) => { const r = ROT[t]; return r === 0 ? x : r === 2 ? -x : r === 1 ? -z : z; };
+export const depthOf = (t, x, z) => { const r = ROT[t]; return (r === 0 ? z : r === 2 ? -z : r === 1 ? x : -x) - G; };
+/** Turn a direction (or, with G added to d, a place) from a castle's plan into the world. */
+export const turn = (t, lx, D) => { const r = ROT[t]; return r === 0 ? [lx, D] : r === 2 ? [-lx, -D] : r === 1 ? [D, -lx] : [-D, lx]; };
+export const toWorld = (t, lx, d) => turn(t, lx, G + d);
+/** Yaw of someone looking out of castle t's front gate. */
+export const faceOut = (t) => ROT[t] * Math.PI / 2;
+/** Whose side of the map is this? */
+export const sectorOf = (x, z) => (FFA ? (Math.abs(z) >= Math.abs(x) ? (z > 0 ? 0 : 2) : x > 0 ? 1 : 3) : z > 0 ? 0 : 1);
 export const ISLE_X = 98, ISLE_R = 21;
+const CORNER = 88, LOCH = [41, 33]; // free-for-all: isle centres at (+-88, +-88), and where their lochs begin and reach full depth
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
+/** Free-for-all ground: four moated castles, a loch with an isle in each corner and a causeway to it along the diagonal. */
+function terrainF(x, z) {
+  const ax = Math.abs(x), az = Math.abs(z), D = Math.max(ax, az), L = Math.min(ax, az), d = D - G;
+  const q = Math.max(L - 42, Math.max(-10 - d, d - 90));
+  if (q > 0 && q < 10) return -2.7 * clamp(Math.min(q, 10 - q) / 1.3, 0, 1);
+  let h = smooth(62, 50, D) * (0.45 * Math.sin(x * 0.085 + 1.3) * Math.cos(z * 0.07) + 0.25 * Math.sin(x * 0.19 - z * 0.13)); if (d >= -20 && q <= 0) h = 0;
+  const r = Math.hypot(ax - CORNER, az - CORNER);
+  if (r < LOCH[0]) {
+    h = lerp(h, -3.4, smooth(LOCH[0], LOCH[1], r)); if (r < 34) h = Math.max(h, lerp(0.7, -3.4, smooth(ISLE_R, ISLE_R + 8, r)));
+    const u = (ax + az) * Math.SQRT1_2, w = Math.abs(ax - az) * Math.SQRT1_2; if (u < 106 && w < 4) h = Math.max(h, lerp(0.45 * smooth(82, 86, u), -3.4, smooth(2.9, 3.8, w)));
+  }
+  return h;
+}
 /** Terrain height (no buildings). */
 export function terrain(x, z) {
+  if (FFA) return terrainF(x, z);
   const ax = Math.abs(x), az = Math.abs(z);
   const d = az - G;
   // moat ring
@@ -49,23 +81,26 @@ export const CANNON = { x: 31.6, d: -5, x2: 33.7, d2: 48.6, tilt: 0.23 };
 export const CHEST = { x: 10.5, d: 30.1 };
 // the stone that holds Excalibur comes up on the cross road, on one side of the middle or the other
 export const SWORD_X = [-30, 30];
-export const swordBox = (x) => ({ x0: x - 0.95, x1: x + 0.95, z0: -0.95, z1: 0.95, y0: -1, y1: terrain(x, 0) + 1.3 });
+export const swordBox = (x, z = 0) => ({ x0: x - 0.95, x1: x + 0.95, z0: z - 0.95, z1: z + 0.95, y0: -1, y1: terrain(x, z) + 1.3 });
+/** Every place the stone can rise on the map in use. */
+export let SWORDS = SWORD_X.map((x) => [x, 0]);
 export const BUTTRESS_D = [15, 30];
-export const castles = [null, null];
-export const midStatics = [];
-export const points = [null, null];
+export let castles = [];
+export let midStatics = [];
+export let points = [];
 
 function buildCastle(t) {
   // The plan is drawn once and turned half a circle for the other team, so "left" means the same to both.
-  const s = TEAM_SIGN[t], list = [];
+  const list = [];
   const box = (x0, x1, d0, d1, y0, y1, tag) => {
-    const a = toZ(t, d0), b = toZ(t, d1);
-    list.push({ x0: Math.min(x0 * s, x1 * s), x1: Math.max(x0 * s, x1 * s), z0: Math.min(a, b), z1: Math.max(a, b), y0, y1, tag });
+    list.push({ ...span(x0, x1, d0, d1), y0, y1, tag });
   };
-  const cyl = (x, d, r, y0, y1, tag) => list.push({ cyl: 1, x: x * s, z: toZ(t, d), r, y0, y1, tag });
-  const ang = (dx, dd) => Math.atan2(dd * s, dx * s);
+  const span = (x0, x1, d0, d1) => { const [a, b] = toWorld(t, x0, d0), [c, e] = toWorld(t, x1, d1); return { x0: Math.min(a, c), x1: Math.max(a, c), z0: Math.min(b, e), z1: Math.max(b, e) }; };
+  const spot = (x, d) => { const [a, b] = toWorld(t, x, d); return { x: a, z: b }; };
+  const cyl = (x, d, r, y0, y1, tag) => list.push({ cyl: 1, ...spot(x, d), r, y0, y1, tag });
+  const ang = (dx, dd) => { const [a, b] = turn(t, dx, dd); return Math.atan2(b, a); };
   const ring = (x, d, r0, r1, y0, y1, doors, tag) =>
-    list.push({ ring: 1, x: x * s, z: toZ(t, d), r0, r1, y0, y1, tag, doors: doors.map(o => ({ a: ang(o.dx, o.dd), half: o.half, y0: o.y0, y1: o.y1 })) });
+    list.push({ ring: 1, ...spot(x, d), r0, r1, y0, y1, tag, doors: doors.map(o => ({ a: ang(o.dx, o.dd), half: o.half, y0: o.y0, y1: o.y1 })) });
   const B0 = BACK[0], B1 = BACK[1];
 
   // curtain wall round a square courtyard
@@ -104,7 +139,7 @@ function buildCastle(t) {
       { dx: -side, dd: 0, half: 0.4, y0: 0, y1: 3.3 },
       { dx: side, dd: 0, half: 0.42, y0: 9.4, y1: 13.2 }], 'stair');
     cyl(x, d, 0.55, 0, 14, 'newel');
-    list.push({ helix: 1, x: x * s, z: toZ(t, d), r0: 0.5, r1: 4.25, a0: ang(-side, 0), dir: 1, pitch: WALL_Y / STAIR_TURNS, total: STAIR_TURNS * Math.PI * 2, y0: 0, tag: 'helix' });
+    list.push({ helix: 1, ...spot(x, d), r0: 0.5, r1: 4.25, a0: ang(-side, 0), dir: 1, pitch: WALL_Y / STAIR_TURNS, total: STAIR_TURNS * Math.PI * 2, y0: 0, tag: 'helix' });
   }
   // throne room, built out behind the back wall
   box(-15, -13.5, B1, 75, 0, 12, 'keep'); box(13.5, 15, B1, 75, 0, 12, 'keep');
@@ -131,38 +166,68 @@ function buildCastle(t) {
   box(-4.6, -4.1, -20.6, -9.6, 0, 1.0, 'bridgewall'); box(4.1, 4.6, -20.6, -9.6, 0, 1.0, 'bridgewall');
 
   castles[t] = list;
-  const at = (x, d, y) => (y === undefined ? { x: x * s, z: toZ(t, d) } : { x: x * s, y, z: toZ(t, d) });
+  const at = (x, d, y) => { const p = spot(x, d); return y === undefined ? p : { x: p.x, y, z: p.z }; };
   points[t] = {
     chest: at(CHEST.x - 1.5, CHEST.d), merchant: at(14.5, 33), shop: at(14.5, 28), forge: at(-13.2, 27.6), spawn: at(0, 62.5),
-    gates: [{ x0: -4, x1: 4, z0: Math.min(toZ(t, 1.6), toZ(t, 2.8)), z1: Math.max(toZ(t, 1.6), toZ(t, 2.8)), y0: 0, y1: 7, x: 0, z: toZ(t, 1.6), team: t, gate: 0 },
-            { x0: -3.5, x1: 3.5, z0: Math.min(toZ(t, 48.3), toZ(t, 49.2)), z1: Math.max(toZ(t, 48.3), toZ(t, 49.2)), y0: 0, y1: 6.5, x: 0, z: toZ(t, 48.3), team: t, gate: 1 }],
-    throne: { x: 0, y: 0.9, z: toZ(t, 70.3) },
+    gates: [{ ...span(-4, 4, 1.6, 2.8), y0: 0, y1: 7, ...at(0, 1.6), team: t, gate: 0 }, { ...span(-3.5, 3.5, 48.3, 49.2), y0: 0, y1: 6.5, ...at(0, 48.3), team: t, gate: 1 }],
+    throne: at(0, 70.3, 0.9),
     // 0 front left, 1 front right, 2 back left, 3 back right, as the defenders see it
     cannons: [at(-CANNON.x, CANNON.d, 13.5), at(CANNON.x, CANNON.d, 13.5), at(-CANNON.x2, CANNON.d2, 13.5), at(CANNON.x2, CANNON.d2, 13.5)],
     pillars: [at(-8, -1, 14), at(8, -1, 14)],
   };
 }
-buildCastle(0); buildCastle(1);
 
+/** The isles of the map in use: what grows there (pe or ru), where, and how the stone ring is turned so its opening meets the causeway. */
+export let ISLES = [];
 // causeways, isle stones
-export const STONES = [[], []]; // [left(-x) isle, right(+x) isle]
-for (const sx of [-1, 1]) {
-  const i = sx < 0 ? 0 : 1;
-  midStatics.push({ x0: Math.min(sx * 53, sx * 80), x1: Math.max(sx * 53, sx * 80), z0: -2.6, z1: 2.6, y0: -0.5, y1: 0.45, tag: 'causeway' });
-  const n = 9;
+export let STONES = []; // one ring for each isle
+export let ROCKS = [];
+/** A ring of nine standing stones round (0, 0), open towards whoever walks up the causeway. i: 0 pearls, 1 runes */
+function ringOf(i) {
+  const sx = i ? 1 : -1, n = 9, L = [];
   for (let k = 0; k < n; k++) {
     const a = (k + 0.5) / n * Math.PI * 2, R = 16.5;
     if (Math.cos(a) * -sx > 0.93) continue;
-    const st = { cyl: 1, x: sx * ISLE_X + Math.cos(a) * R, z: Math.sin(a) * R, r: i ? 1.0 : 0.9, y0: -1, y1: 0.7 + (i ? 4.6 : 2.2) + (k % 3) * 0.7, tag: 'stone', k, a };
-    STONES[i].push(st); midStatics.push(st);
+    L.push({ cyl: 1, x: Math.cos(a) * R, z: Math.sin(a) * R, r: i ? 1.0 : 0.9, y0: -1, y1: 0.7 + (i ? 4.6 : 2.2) + (k % 3) * 0.7, tag: 'stone', k, a });
   }
-  midStatics.push({ cyl: 1, x: sx * ISLE_X, z: 0, r: 2.1, y0: 0, y1: 1.5, tag: 'altar' });
+  return L;
 }
-// cover on the battlefield (kept off the minion lane)
-export const ROCKS = [[-24, 14, 2.4], [24, -14, 2.4], [-33, -20, 3], [33, 20, 3], [20, 26, 1.8], [-20, -26, 1.8], [40, -6, 2.2], [-40, 6, 2.2]];
-for (const [x, z, r] of ROCKS) midStatics.push({ cyl: 1, x, z, r: r * 0.85, y0: -1, y1: r * 0.95, tag: 'rock' });
+function buildDuel() {
+  FFA = false; G = 70; ROT = [0, 2]; castles = []; points = []; midStatics = []; STONES = []; SWORDS = SWORD_X.map((x) => [x, 0]);
+  buildCastle(0); buildCastle(1);
+  ISLES = [{ kind: 0, x: -ISLE_X, z: 0, turn: 0 }, { kind: 1, x: ISLE_X, z: 0, turn: 0 }];
+  for (const I of ISLES) {
+    const sx = Math.sign(I.x); midStatics.push({ x0: Math.min(sx * 53, sx * 80), x1: Math.max(sx * 53, sx * 80), z0: -2.6, z1: 2.6, y0: -0.5, y1: 0.45, tag: 'causeway' });
+    STONES.push(ringOf(I.kind).map((s) => ({ ...s, x: sx * ISLE_X + s.x }))); midStatics.push(...STONES.at(-1), { cyl: 1, x: sx * ISLE_X, z: 0, r: 2.1, y0: 0, y1: 1.5, tag: 'altar' });
+  }
+  // cover on the battlefield (kept off the minion lane)
+  ROCKS = [[-24, 14, 2.4], [24, -14, 2.4], [-33, -20, 3], [33, 20, 3], [20, 26, 1.8], [-20, -26, 1.8], [40, -6, 2.2], [-40, 6, 2.2]];
+  for (const [x, z, r] of ROCKS) midStatics.push({ cyl: 1, x, z, r: r * 0.85, y0: -1, y1: r * 0.95, tag: 'rock' });
+}
+function buildFfa() {
+  FFA = true; G = 88; ROT = [0, 1, 2, 3]; castles = []; points = []; midStatics = []; STONES = []; SWORDS = [[30, 30], [30, -30], [-30, -30], [-30, 30]];
+  for (let t = 0; t < 4; t++) buildCastle(t);
+  // pearls and runes take turns round the glen, so every castle has one of each beside it, pearls always on the same hand
+  ISLES = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([sx, sz], i) => ({ kind: i % 2, x: sx * CORNER, z: sz * CORNER, turn: i % 2 ? Math.atan2(-sz, sx) : Math.atan2(sz, -sx) }));
+  for (const I of ISLES) {
+    const c = Math.cos(I.turn), n = Math.sin(I.turn);
+    STONES.push(ringOf(I.kind).map((s) => ({ ...s, lx: s.x, lz: s.z, x: I.x + s.x * c + s.z * n, z: I.z - s.x * n + s.z * c }))); midStatics.push(...STONES.at(-1), { cyl: 1, x: I.x, z: I.z, r: 2.1, y0: 0, y1: 1.5, tag: 'altar' });
+  }
+  // the same cover in front of every castle, off the roads
+  ROCKS = [0, 1, 2, 3].flatMap((t) => [[-27, 53, 2.6], [26, 55, 2.1], [16, 29, 1.9]].map(([x, z, r]) => [...turn(t, x, z), r]));
+  for (const [x, z, r] of ROCKS) midStatics.push({ cyl: 1, x, z, r: r * 0.85, y0: -1, y1: r * 0.95, tag: 'rock' });
+}
+const MAPS = {}; let inUse = '';
+/** Select the map everything in this file talks about: 'duel' or 'ffa'. Cheap once each has been built. */
+export function useMap(id) {
+  if (inUse === id) return; inUse = id;
+  if (!MAPS[id]) { (id === 'ffa' ? buildFfa : buildDuel)(); MAPS[id] = { FFA, G, ROT, castles, points, midStatics, STONES, SWORDS, ISLES, ROCKS }; return; }
+  ({ FFA, G, ROT, castles, points, midStatics, STONES, SWORDS, ISLES, ROCKS } = MAPS[id]);
+}
+useMap('duel');
 
 export function staticsNear(z, x) {
+  if (FFA) { const ax = Math.abs(x), az = Math.abs(z); return Math.max(ax, az) > G - 26 && Math.min(ax, az) < 60 ? castles[sectorOf(x, z)] : midStatics; }
   if (z > 44) return castles[0];
   if (z < -44) return castles[1];
   return midStatics;
@@ -171,18 +236,19 @@ export function staticsNear(z, x) {
 /** Nobody gets round the back: invisible walls run from the front corner towers out to the hills, and along the outside of the side and back walls. */
 export const BARRIER_D = -4;
 function clampFlanks(e) {
-  const t = e.z > 0 ? 0 : 1, d = toD(t, e.z), ax = Math.abs(e.x); if (d <= BARRIER_D) return;
+  const t = sectorOf(e.x, e.z), d = depthOf(t, e.x, e.z), lx = acrossOf(t, e.x, e.z), ax = Math.abs(lx); if (d <= BARRIER_D) return;
   // where one may be past that line: the castle itself, its corner towers, and the throne room
   const spots = [[Math.min(ax, 31.6), Math.min(d, 49.2)], [Math.min(ax, 14.9), Math.min(d, 74.9)]];
   for (const c of [-2, BACK[1] + 2]) { const dx = ax - 34, dd = d - c, l = Math.hypot(dx, dd) || 1, k = Math.min(1, 5.8 / l); spots.push([34 + dx * k, c + dd * k]); }
+  if (FFA) { const dx = ax - CORNER, l = Math.hypot(dx, d + G - CORNER) || 1, k = Math.min(1, 30 / l); spots.push([CORNER + dx * k, CORNER - G + (d + G - CORNER) * k]); } // the isles reach back past the line
   spots.push([ax, BARRIER_D]);
   let best = null, bd = 1e-6;
   for (const p of spots) { const q = (p[0] - ax) ** 2 + (p[1] - d) ** 2; if (q < 1e-6) return; if (!best || q < bd) { bd = q; best = p; } }
-  e.x = Math.sign(e.x || 1) * best[0]; e.z = toZ(t, best[1]);
+  if (FFA) [e.x, e.z] = toWorld(t, Math.sign(lx || 1) * best[0], best[1]); else { e.x = Math.sign(e.x || 1) * best[0]; e.z = toZ(t, best[1]); }
 }
 /** Keep anything that walks inside the playable glen. */
 export function clampWorld(e) {
-  clampFlanks(e);
+  clampFlanks(e); if (FFA) return;
   const az = Math.abs(e.z);
   if (Math.abs(e.x) > 57) {
     if (az > 60) { if (az - 60 < Math.abs(e.x) - 57) e.z = Math.sign(e.z) * 60; else e.x = Math.sign(e.x) * 57; }
@@ -191,9 +257,9 @@ export function clampWorld(e) {
   e.z = clamp(e.z, -173, 173);
 }
 
-/** Which enclosed area is a point in? 0 = open field, 1/2 = red/blue courtyard, 3/4 = red/blue throne hall. */
+/** Which enclosed area is a point in? 0 = open field, then one number for each courtyard, then one for each throne hall. */
 export function zoneOf(x, z) {
-  const t = z > 0 ? 0 : 1, d = toD(t, z);
-  if (d > 48.8) return d < 74 && Math.abs(x) < 14 ? 3 + t : 0;
-  return d < 2.2 || Math.abs(x) > 29 ? 0 : 1 + t;
+  const t = sectorOf(x, z), d = depthOf(t, x, z), ax = Math.abs(acrossOf(t, x, z));
+  if (d > 48.8) return d < 74 && ax < 14 ? 1 + ROT.length + t : 0;
+  return d < 2.2 || ax > 29 ? 0 : 1 + t;
 }
