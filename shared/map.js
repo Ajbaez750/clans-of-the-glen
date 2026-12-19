@@ -42,8 +42,8 @@ export const STAIR_R = 3.6, STAIR_TURNS = 1.5;
 export const BACK = [44.5, 49.5];
 // [x, d, side]: the side of the courtyard wall each spiral stair opens on to
 export const STAIRS = [[-23, 12, -1], [23, 37.5, 1]];
-// cannon mounts: the front pair at the leading edge of their towers, the back pair at the courtyard edge
-export const CANNON = { x: 33, d: -5.3, x2: 33.7, d2: 48.6 };
+// cannon mounts: the front pair level with the front gate, so their forward half-circle covers all the ground up to it; the back pair at the courtyard edge
+export const CANNON = { x: 33, d: 1.2, x2: 33.7, d2: 48.6 };
 export const BUTTRESS_D = [15, 30];
 export const castles = [null, null];
 export const midStatics = [];

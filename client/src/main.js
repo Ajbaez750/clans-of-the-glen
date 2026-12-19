@@ -9,7 +9,7 @@ import { UI, load, save } from './ui.js';
 import { initAudio, play, setVolume, setEar } from './audio.js';
 import { stepPlayer, newBody, solidAt, K } from '../../shared/physics.js';
 import { points, terrain, toD, TEAM_SIGN, ISLE_X, G as CG, castles } from '../../shared/map.js';
-import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, EVENTS, EVENT_LEN, nextEvent, PLAYER_HP } from '../../shared/items.js';
+import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, PLAYER_HP } from '../../shared/items.js';
 
 const DT = 1 / 30, $ = (id) => document.getElementById(id), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const opt = { sens: +(load('sens') || 1), vol: +(load('vol') ?? 0.5), q: +(load('q') ?? 1), inv: load('inv') === 'true' };
@@ -27,7 +27,7 @@ const app = { opt, S: null, act, setOpt(k, v) { opt[k] = v; save(k, v); if (k ==
 let W, C, crowd, fx, merchants, ui, net, icons;
 /** everything we know about the match */
 const S = (app.S = fresh());
-function fresh() { return { on: false, you: 0, myTeam: 0, size: 1, time: 0, players: new Map(), info: new Map(), units: new Map(), dying: [], props: new Map(), picks: new Map(), g: null, max: null, f: [[0, 0], [0, 0]], evUntil: [-1, -1], inv: { fe: 0, au: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 } }, team: { pe: 0, ru: 0, up: {} }, slot: 1, cd: 0, cdMax: 1, hurt: 0, prompt: '', off: null, pend: [], q: 0, body: newBody(0, 0, 0), prev: [0, 0, 0], err: [0, 0, 0], yaw: 0, pitch: 0, acc: 0, over: null, nums: [], killer: '', alarm: [0, 0, 0, 0] }; }
+function fresh() { return { on: false, you: 0, myTeam: 0, size: 1, time: 0, players: new Map(), info: new Map(), units: new Map(), dying: [], props: new Map(), picks: new Map(), g: null, max: null, f: [[0, 0], [0, 0]], surge: [0, 0], inv: { fe: 0, au: 0, pe: 0, ru: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 } }, team: { up: {} }, slot: 1, cd: 0, cdMax: 1, hurt: 0, prompt: '', off: null, pend: [], q: 0, body: newBody(0, 0, 0), prev: [0, 0, 0], err: [0, 0, 0], yaw: 0, pitch: 0, acc: 0, over: null, nums: [], killer: '', alarm: [0, 0, 0, 0] }; }
 
 // ---------------------------------------------------------------- boot
 setTimeout(async () => {
@@ -83,9 +83,9 @@ function msg(o) {
   }
 }
 function startMatch(o) {
-  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.evUntil = o.ev; S.scar = o.scar; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
+  endMatch(); Object.assign(S, fresh()); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.surge = o.surge; S.scar = o.scar; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
   for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; g.hit = -9; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
-  S.evUntil.forEach((u, i) => (W.isle[i].on = u > S.time)); ui.game(); initAudio(); play('pipes'); lock();
+  S.surge.forEach((u, i) => (W.isle[i].on = !!u)); ui.game(); initAudio(); play('pipes'); lock();
 }
 function endMatch() { if (!S.on) return; S.on = false; for (const p of S.players.values()) p.hero.dispose(scene); for (const p of S.props.values()) scene.remove(p.m); for (const p of S.picks.values()) scene.remove(p.m); S.players.clear(); S.units.clear(); S.props.clear(); S.picks.clear(); S.dying = []; fx.clear(); W.isle.forEach((i) => (i.on = false)); if (document.pointerLockElement) document.exitPointerLock(); ox.clearRect(0, 0, VW, VH); $('vig').style.opacity = 0; $('hud').hidden = true; }
 
@@ -141,7 +141,7 @@ function event(e) {
     case 'prop+': addProp(e.o); play('wood', [e.o.x, e.o.y, e.o.z]); break; case 'prop-': { const p = S.props.get(e.id); if (p) { scene.remove(p.m); fx.puff(p.o.x, p.o.y + 1, p.o.z, 9, 0xa87a4a, 0.3, 3); play('wood', [p.o.x, p.o.y, p.o.z]); S.props.delete(e.id); props(); } break; }
     case 'pk+': addPick(e); fx.spark(e.x, e.y, e.z, 10, e.c === 'bag' ? 0xffd86a : e.c === 'pe' ? 0x7fefff : 0xd0a8ff, 0.3, 4); break; case 'pk-': { const p = S.picks.get(e.id); if (p) { scene.remove(p.m); S.picks.delete(e.id); if (e.by) fx.spark(p.x, p.y, p.z, 8, 0xffffff, 0.25, 4); } break; }
     case 'alert': if (e.k === 'cannon') { S.alarm[e.c] = now() + 5; ui.alert(e.m, 'warn', '', 5000); play('horn', null, 0.9); } else { ui.alert(e.m, 'warn'); play('horn', null, 0.5); } break; case 'feed': ui.feed(e.m, e.team); break; case 'teamup': if (e.team === S.myTeam) { ui.feed(e.m.replace(/[<>&]/g, ''), e.team); play('buy'); } break;
-    case 'event': W.isle[e.i].on = !!e.on; if (e.on) { S.evUntil[e.i] = S.time + EVENT_LEN; ui.alert(e.i ? "The Cailleach's Ring awakens" : "The Kelpie's Pool awakens", 'good', e.i ? 'Runes are rising on the east isle' : 'Pearls are rising on the west isle'); play('horn'); } else S.evUntil[e.i] = -1; break;
+    case 'surge': { const q = GENS[e.i]; W.isle[e.i].on = !!e.on; S.surge[e.i] = e.on; if (e.on) { ui.alert(`A surge in the ${q.word} generator is happening!`, 'good', `${q.word === 'rune' ? 'Runes' : 'Pearls'} are pouring out on the ${q.isle} isle`, 5500); play('horn'); } break; }
     case 'summon': { const foe = e.team !== S.myTeam; if (e.monster) { ui.alert(e.m, foe ? 'monster' : 'good', foe ? ['', '', 'It walks straight for your gate', 'It will crush your warriors, then your gate', 'It hunts warriors and players'][e.type] : '', foe ? 6000 : 4200); play('monster', null, foe ? 1 : 0.6); if (foe) S.shake = 0.6; } else { ui.alert(e.m, foe ? 'warn' : 'good'); play('horn', null, 0.6); } ui.feed(e.m, e.team); break; }
     case 'excalibur': ui.alert(e.m, e.team === S.myTeam ? 'good' : 'monster', e.team === S.myTeam ? '' : 'Stay together'); play('parry'); play('horn'); break;
     case 'winter': ui.alert("The Cailleach's winter sets in", 'good', '', 6000); ui.toast('Gates and thrones grow more brittle every minute.'); S.winter = 1; play('horn'); break;
@@ -293,7 +293,7 @@ function game(n, dt) {
   }
   cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
   S.prompt = me && me.alive ? (nearChest(S.myTeam) && !ui.open ? '<kbd>E</kbd> Open the clan chest' : nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
-  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt, evs: EVENTS.map((e, i) => ({ name: e.name, on: S.evUntil[i] > S.time, left: S.evUntil[i] - S.time, next: nextEvent(e, Math.max(0, S.time)) - Math.max(0, S.time) })) }); } }
+  if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt }); } }
 }
 
 // ---------------------------------------------------------------- 2D overlay: names, health, damage numbers
@@ -322,7 +322,7 @@ let mapBg; function minimap() {
   if (!mapBg || mapBg.f !== flip) { mapBg = document.createElement('canvas'); mapBg.f = flip; mapBg.width = Wd; mapBg.height = Hd; const q = mapBg.getContext('2d'), im = q.createImageData(Wd, Hd); for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { const x = (i - Wd / 2) / 1.28 / flip, z = (j - Hd / 2) / 1.42 / flip, h = terrain(x, z), ax = Math.abs(x), az = Math.abs(z), d = az - CG; let col = h < -0.8 ? [58, 138, 176] : ax > 57 && az > 60 ? [70, 88, 66] : ax > 60 ? (x > 0 ? [205, 220, 238] : [92, 150, 110]) : ax < 4 || (az < 3 && ax < 80) ? [196, 160, 108] : [118, 160, 74]; if (ax > 53 && ax < 80 && az < 3) col = [170, 160, 145]; if (d > 0 && d < 49.5 && ax < 32) { col = [168, 160, 150]; if (d < 5 || d > 44.5 || ax > 27) col = z > 0 ? [176, 60, 62] : [58, 96, 180]; } if (d > 48 && d < 75 && ax < 15) col = z > 0 ? [142, 46, 52] : [44, 72, 146]; im.data.set([...col, 255], (j * Wd + i) * 4); } q.putImageData(im, 0, 0); }
   g.drawImage(mapBg, 0, 0); const dot = (x, z, r, c1, o = '#1b1724') => { g.beginPath(); g.arc(X(x), Y(z), r, 0, 7); g.fillStyle = c1; g.fill(); g.lineWidth = 2.5; g.strokeStyle = o; g.stroke(); };
   for (const t of [0, 1]) { points[t].cannons.forEach((k, i) => { if (S.g[t][3 + i] > 0) { g.fillStyle = '#1b1724'; g.fillRect(X(k.x) - 7, Y(k.z) - 7, 14, 14); g.fillStyle = TEAM[t].css; g.fillRect(X(k.x) - 4, Y(k.z) - 4, 8, 8); if (t === S.myTeam && S.alarm[i] > now()) { g.beginPath(); g.arc(X(k.x), Y(k.z), 12 + 16 * ((now() * 1.6) % 1), 0, 7); g.lineWidth = 5; g.strokeStyle = '#ff4a3c'; g.stroke(); } } }); [2, 48.7].forEach((d, i) => { if (S.g[t][i] > 0) { g.fillStyle = '#ffe39a'; g.fillRect(X(0) - 9, Y(TEAM_SIGN[t] * (CG + d)) - 3, 18, 6); } }); }
-  S.evUntil.forEach((u, i) => { if (u > S.time) { g.beginPath(); g.arc(X(i ? ISLE_X : -ISLE_X), Y(0), 20 + 6 * Math.sin(now() * 5), 0, 7); g.lineWidth = 5; g.strokeStyle = i ? '#b58aff' : '#4fd6ea'; g.stroke(); } }); for (const p of S.picks.values()) dot(p.x, p.z, p.c === 'bag' ? 5 : 3.5, p.c === 'bag' ? '#ffcc4a' : p.c === 'pe' ? '#8ff0ff' : '#d9b8ff');
+  S.surge.forEach((u, i) => { if (u) { g.beginPath(); g.arc(X(i ? ISLE_X : -ISLE_X), Y(0), 20 + 6 * Math.sin(now() * 5), 0, 7); g.lineWidth = 5; g.strokeStyle = i ? '#b58aff' : '#4fd6ea'; g.stroke(); } }); for (const p of S.picks.values()) dot(p.x, p.z, p.c === 'bag' ? 5 : 3.5, p.c === 'bag' ? '#ffcc4a' : p.c === 'pe' ? '#8ff0ff' : '#d9b8ff');
   for (const u of S.units.values()) if (u.type !== 7) u.type >= 2 ? dot(u.x, u.z, 8, TEAM[u.team].css, '#fff') : (g.fillStyle = TEAM[u.team].css, g.fillRect(X(u.x) - 2.5, Y(u.z) - 2.5, 5, 5));
   for (const p of S.players.values()) if (p.alive && p.id !== S.you && (p.team === S.myTeam || Math.hypot(p.x - S.body.x, p.z - S.body.z) < 45)) dot(p.x, p.z, 6.5, TEAM[p.team].css);
   const b = S.body; g.save(); g.translate(X(b.x), Y(b.z)); g.rotate(-S.yaw + (flip < 0 ? Math.PI : 0)); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1b1724'; g.stroke(); g.restore();

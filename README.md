@@ -40,8 +40,10 @@ npm start        # http://localhost:3000
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it.
 - **The clan chest** by the back wall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
-- **Kelpie Pearls** rise on the west isle at 0:00 and every 5 minutes. They buy team blessings.
-- **Cailleach Runes** rise on the east isle from 10:00, every 5 minutes. They buy rams, catapults, monsters and Excalibur.
+- **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings.
+- **Cailleach Runes** rise on the east isle from 10:00, one every 30 seconds. They buy rams, catapults, monsters and Excalibur.
+- Each isle **surges** at random: ten at once, announced only as it starts.
+- Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe.
 - **Death** costs everything you carry except the pickaxe. If a player lands the killing blow they take it all; what they cannot use, or all of it if a minion, monster or cannon killed you, drops in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
 - **Winter** sets in at 12:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 
@@ -49,7 +51,7 @@ npm start        # http://localhost:3000
 
 | Path | What |
 | --- | --- |
-| `shared/items.js` | Prices, damage, health, event times. Start here to rebalance |
+| `shared/items.js` | Prices, damage, health, isle spawn and surge times. Start here to rebalance |
 | `shared/map.js`, `shared/physics.js` | World layout and movement, used by both server and client |
 | `server/game.js` | The whole match simulation |
 | `server/bot.js` | Computer players |

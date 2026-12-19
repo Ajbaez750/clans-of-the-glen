@@ -1,6 +1,6 @@
 import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, EVENTS, EVENT_LEN, nextEvent } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, GEN_EVERY, SURGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -9,6 +9,7 @@ const MON = (t) => t === GIANT || t === TROLL || t === HOUND;
 const SIEGE_T = (t) => t === RAM || t === CATAPULT;
 const r2 = (v) => Math.round(v * 100) / 100;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const CURS = ['fe', 'au', 'pe', 'ru'], between = ([a, b]) => a + Math.random() * (b - a);
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const TEAM_NAME = ['Red', 'Blue'];
 export const WAVE_EVERY = 30, RESPAWN = 5, INVULN = 3;
@@ -18,11 +19,11 @@ export class Game {
     this.size = size; this.time = -5; this.tick = 0; this.over = null;
     this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
-    this.eventState = EVENTS.map(() => ({ until: -1, spawned: 0, nextSpawn: 0 }));
+    this.gens = GENS.map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
     this.teams = [0, 1].map((t) => {
       const gh = 2000 + 350 * size;
       return {
-        t, pe: 0, ru: 0, up: { armor: 0, damage: 0, hearth: 0, pillar: 0, forge: 0, mdmg: 0, mhp: 0, mwave: 0 },
+        t, up: { armor: 0, damage: 0, hearth: 0, pillar: 0, forge: 0, mdmg: 0, mhp: 0, mwave: 0 },
         forge: { fe: 10, au: 0 }, chest: { fe: 0, au: 0, pe: 0, ru: 0 }, lid: false, dirty: true,
         gates: [this.struct('gate', t, gh, points[t].gates[0], 0), this.struct('gate', t, Math.round(gh * 0.8), points[t].gates[1], 1)],
         throne: this.struct('throne', t, 1000 + 350 * size, points[t].throne),
@@ -39,7 +40,7 @@ export class Game {
   addPlayer(id, name, team, bot = false) {
     const p = {
       kind: 'p', id, name, team, bot, body: newBody(0, 0, 0), yaw: 0, pitch: 0, hp: PLAYER_HP, max: PLAYER_HP, alive: true,
-      fe: 0, au: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 },
+      fe: 0, au: 0, pe: 0, ru: 0, wep: 0, sh: 0, arm: 0, rng: 0, pick: 0, con: { arrows: 0, bolts: 0, bomb: 0, wall: 0, ladder: 0, haggis: 0 },
       slot: 1, cd: 0, swing: null, anim: 0, animT: 0, invuln: 0, respawn: 0, queue: [], lastSeq: 0, budget: 0, keys: 0, blockT: 0, combo: 0,
       k: 0, d: 0, mk: 0, gd: 0, orbs: 0, lastHitBy: null, lastHitT: -99, dirty: true, info: true, ai: {}, inp: { mx: 0, mz: 0, yaw: 0, pitch: 0, k: 0, s: 1 },
     };
@@ -284,23 +285,23 @@ export class Game {
     let name = src.kind === 'u' ? ['a warrior', 'an archer', 'a giant', 'a troll', 'the Cù-Sìth', 'a ram', 'a catapult', 'a tower archer'][src.type] : src.kind === 'cannon' ? 'a cannon' : 'the glen';
     if (killer) { killer.k++; name = killer.name; killer.info = true; killer.fe += 10; killer.au += 1; killer.dirty = true; this.emit({ e: 'got', id: killer.id, c: 'fe', n: 10 }); this.emit({ e: 'got', id: killer.id, c: 'au', n: 1 }); } // bounty
     // Everything but the pickaxe is lost. A player who lands the killing blow takes it all; otherwise it lies where the victim fell.
-    const bag = { fe: v.fe, au: v.au, con: { ...v.con }, gear: [['wep', v.wep], ['sh', v.sh], ['arm', v.arm], ['rng', v.rng]].filter((g) => g[1]), x: v.body.x, y: v.body.y, z: v.body.z };
-    v.fe = v.au = 0; v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
+    const bag = { fe: v.fe, au: v.au, pe: v.pe, ru: v.ru, con: { ...v.con }, gear: [['wep', v.wep], ['sh', v.sh], ['arm', v.arm], ['rng', v.rng]].filter((g) => g[1]), x: v.body.x, y: v.body.y, z: v.body.z };
+    v.fe = v.au = v.pe = v.ru = 0; v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
     if (src.kind === 'p' && src.alive) this.takeLoot(src, bag);
     this.dropBag(bag);
     this.emit({ e: 'pdie', id: v.id, by: name, kt: killer ? killer.team : src.team ?? 1 - v.team });
   }
 
   // ------------------------------------------------------------ loot
-  bagEmpty(b) { return !b.fe && !b.au && !b.gear.length && !Object.values(b.con).some((n) => n > 0); }
+  bagEmpty(b) { return !CURS.some((c) => b[c] > 0) && !b.gear.length && !Object.values(b.con).some((n) => n > 0); }
   /** Is this piece of gear an upgrade? A ballista is a specialist's tool, so it never replaces a bow by itself. */
   wants(p, f, i) { return f === 'rng' ? !p.rng || (p.rng === 1 && i === 2) : i > p[f]; }
   room(p, c) { return CONSUM[c].max ? Math.max(0, CONSUM[c].max - p.con[c]) : Infinity; }
-  canLoot(p, b) { return b.fe > 0 || b.au > 0 || b.gear.some(([f, i]) => this.wants(p, f, i)) || Object.keys(b.con).some((c) => b.con[c] > 0 && this.room(p, c) > 0); }
+  canLoot(p, b) { return CURS.some((c) => b[c] > 0) || b.gear.some(([f, i]) => this.wants(p, f, i)) || Object.keys(b.con).some((c) => b.con[c] > 0 && this.room(p, c) > 0); }
   /** Hand over everything the player can use; whatever they cannot stays in the bag. */
   takeLoot(p, b) {
     const got = [];
-    for (const c of ['fe', 'au']) if (b[c] > 0) { p[c] += b[c]; this.emit({ e: 'got', id: p.id, c, n: b[c] }); b[c] = 0; }
+    for (const c of CURS) if (b[c] > 0) { p[c] += b[c]; this.emit({ e: 'got', id: p.id, c, n: b[c] }); b[c] = 0; }
     const L = { wep: WEAPONS, sh: SHIELDS, arm: ARMORS, rng: RANGED }, left = [];
     for (const [f, i] of b.gear) {
       if (!this.wants(p, f, i)) { left.push([f, i]); continue; }
@@ -336,13 +337,13 @@ export class Game {
     const T = this.teams[team], up = [...this.players.values()].some((p) => p.team === team && p.atChest);
     if (up !== T.lid) { T.lid = up; this.emit({ e: 'lid', team, on: up ? 1 : 0 }); }
   }
-  /** Move n of a currency into the chest (n > 0) or out of it (n < 0). Iron and gold are the player's own; pearls and runes come from the clan purse. */
+  /** Move n of a currency into the chest (n > 0) or out of it (n < 0). */
   moveChest(id, c, n) {
-    const p = this.players.get(id); if (!p || this.over || !['fe', 'au', 'pe', 'ru'].includes(c) || !Number.isFinite(n)) return false;
+    const p = this.players.get(id); if (!p || this.over || !CURS.includes(c) || !Number.isFinite(n)) return false;
     if (!this.nearChest(p)) { this.emit({ e: 'toast', to: id, m: 'Stand by your clan chest.', bad: 1 }); return false; }
-    const T = this.teams[p.team], purse = c === 'fe' || c === 'au' ? p : T; n = Math.trunc(n);
-    n = n > 0 ? Math.min(n, purse[c]) : -Math.min(-n, T.chest[c]); if (!n) return false;
-    purse[c] -= n; T.chest[c] += n; p.dirty = T.dirty = true; return true;
+    const T = this.teams[p.team]; n = Math.trunc(n);
+    n = n > 0 ? Math.min(n, p[c]) : -Math.min(-n, T.chest[c]); if (!n) return false;
+    p[c] -= n; T.chest[c] += n; p.dirty = T.dirty = true; return true;
   }
   buy(id, item) {
     const p = this.players.get(id); if (!p) return 'No player';
@@ -350,8 +351,8 @@ export class Game {
     if (!p.alive || this.over) return fail('You cannot buy right now.');
     if ((p.body.x - m.x) ** 2 + (p.body.z - m.z) ** 2 > 49 || p.body.y > 3) return fail('Stand near your merchant to trade.');
     const pay = (cost) => {
-      for (const c in cost) if ((c === 'fe' || c === 'au' ? p[c] : T[c]) < cost[c]) return false;
-      for (const c in cost) { if (c === 'fe' || c === 'au') p[c] -= cost[c]; else { T[c] -= cost[c]; T.dirty = true; } }
+      for (const c in cost) if (p[c] < cost[c]) return false;
+      for (const c in cost) p[c] -= cost[c];
       p.dirty = true; return true;
     };
     const gear = [['wep', WEAPONS], ['sh', SHIELDS], ['arm', ARMORS], ['rng', RANGED], ['pick', PICKS]];
@@ -607,9 +608,10 @@ export class Game {
   }
 
   // ------------------------------------------------------------ cannons, projectiles, objectives
-  /** Can this cannon shoot at a spot? Front pair: anyone outside the walls, right up to the front gate. Inner pair: the courtyard. */
+  /** Can this cannon shoot at a spot? Only ever in the half-circle it faces, never behind it. Front pair: anyone outside the walls, right up to the front gate. Back pair: the courtyard. */
   cannonReach(T, c, x, y, z, isPlayer) {
     const d = toD(T.t, z), ax = Math.abs(x);
+    if (d >= toD(T.t, c.z)) return false; // it cannot turn round
     if (c.idx >= 2) return d > 2 && d < 48.5 && ax < 28 && y < 6;
     if (((ax < 32.5 && d > 0 && d < 50) || (ax < 15.5 && d < 76 && d > 0)) && !(ax < 4 && d < 2.6 && y < 6)) return false; // past the gate, or up on the walls
     if (isPlayer && !(d > -20 && ax < 52)) return false; // players only once they are over the moat bridge (or wading the moat)
@@ -629,7 +631,8 @@ export class Game {
       if (!best) continue;
       // the ball follows whoever it was fired at; only the back pair also bursts
       const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
-      c.yaw = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)); c.cd = (inner ? 2.2 : 2.4) * (1 + 0.08 * Math.max(0, this.time / 60 - 12)); // powder freezes in the late winter, so the cannons slow down
+      const ahead = T.t ? Math.PI : 0, turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
+      c.yaw = ahead + clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.55, 1.55); c.cd = (inner ? 2.2 : 2.4) * (1 + 0.08 * Math.max(0, this.time / 60 - 12)); // powder freezes in the late winter, so the cannons slow down
       this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball', area: inner ? (isP ? 22 : 40) : 0 });
       this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), s: inner ? 1 : 0, c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
     }
@@ -668,21 +671,25 @@ export class Game {
       }
     }
   }
-  stepEvents() {
-    EVENTS.forEach((ev, i) => {
-      const S = this.eventState[i], t = this.time;
-      if (S.until < t && t >= ev.first && (t - ev.first) % ev.every < 1 && t - (S.started ?? -99) > 10) { S.started = t; S.until = t + EVENT_LEN; S.spawned = 0; S.nextSpawn = t + 2; this.emit({ e: 'event', i, on: 1, m: ev.name }); }
-      if (S.until >= t && S.spawned < ev.count && t >= S.nextSpawn) {
-        S.spawned++; S.nextSpawn = t + (EVENT_LEN - 12) / ev.count; const a = S.spawned * 2.4, R = 4 + (S.spawned * 37 % 10), sx = ev.side ? 1 : -1;
-        const x = sx * ISLE_X + Math.cos(a) * R, z = Math.sin(a) * R; const o = { id: this.nextId++, c: ev.cur, x, y: terrain(x, z) + 0.9, z, until: t + 130 };
-        this.pickups.push(o); this.emit({ e: 'pk+', id: o.id, c: o.c, x: r2(x), y: r2(o.y), z: r2(z) });
-      }
-      if (S.until >= 0 && S.until < t && S.on !== S.until) { S.on = S.until; this.emit({ e: 'event', i, on: 0 }); }
+  spawnOrb(ev) {
+    const a = Math.random() * Math.PI * 2, R = 4 + Math.random() * 9, x = (ev.side ? 1 : -1) * ISLE_X + Math.cos(a) * R, z = Math.sin(a) * R;
+    const o = { id: this.nextId++, c: ev.cur, x, y: terrain(x, z) + 0.9, z, until: this.time + 180 };
+    this.pickups.push(o); this.emit({ e: 'pk+', id: o.id, c: o.c, x: r2(x), y: r2(o.y), z: r2(z) });
+  }
+  /** One pearl (from the start) and one rune (from 10:00) every 30 s, and now and then a surge nobody sees coming. */
+  stepGens() {
+    const t = this.time;
+    GENS.forEach((ev, i) => {
+      const S = this.gens[i];
+      if (t >= S.next) { S.next += GEN_EVERY; this.spawnOrb(ev); }
+      if (t >= S.surgeAt) { S.surgeAt = t + between(SURGE.gap); S.left = SURGE.count; S.drip = t; S.on = true; this.emit({ e: 'surge', i, on: 1 }); }
+      if (S.left > 0 && t >= S.drip) { S.left--; S.drip += SURGE.over / SURGE.count; this.spawnOrb(ev); }
+      if (S.on && !S.left && t > S.drip + 8) { S.on = false; this.emit({ e: 'surge', i, on: 0 }); }
     });
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const o = this.pickups[i]; let by = null;
       for (const p of this.players.values()) if (p.alive && (p.body.x - o.x) ** 2 + (p.body.z - o.z) ** 2 < 2.2 && Math.abs(p.body.y + 0.9 - o.y) < 2) { by = p; break; }
-      if (by) { const T = this.teams[by.team]; T[o.c]++; T.dirty = true; by.orbs++; this.emit({ e: 'got', id: by.id, c: o.c, n: 1 }); }
+      if (by) { by[o.c]++; by.dirty = true; by.orbs++; this.emit({ e: 'got', id: by.id, c: o.c, n: 1 }); }
       if (by || this.time > o.until) { this.pickups.splice(i, 1); this.emit({ e: 'pk-', id: o.id, by: by ? by.id : 0 }); }
     }
   }
@@ -694,7 +701,7 @@ export class Game {
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
     if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
-    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepEvents(); this.stepBags();
+    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepGens(); this.stepBags();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
     for (const T of this.teams) {
@@ -725,10 +732,10 @@ export class Game {
     };
   }
   self(p) { const b = p.body; return { q: p.lastSeq, b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.onGround ? 1 : 0, b.stam, b.tired, b.leapCd, b.leaping, b.stun].map((v) => Math.round(v * 1000) / 1000) }; }
-  inv(p) { return { t: 'inv', fe: p.fe, au: p.au, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick, con: p.con }; }
-  teamMsg(T) { return { t: 'team', team: T.t, pe: T.pe, ru: T.ru, up: T.up, chest: T.chest }; }
+  inv(p) { return { t: 'inv', fe: p.fe, au: p.au, pe: p.pe, ru: p.ru, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick, con: p.con }; }
+  teamMsg(T) { return { t: 'team', team: T.t, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), ev: this.eventState.map((s) => s.until) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), scar: this.teams.map((T) => T.cannons.map((c) => (c.scarred ? 1 : 0))), surge: this.gens.map((s) => (s.on ? 1 : 0)) };
   }
 }

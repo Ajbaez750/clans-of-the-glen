@@ -1,7 +1,7 @@
 /** Cannon health. Pickaxe tiers take 60, 48, 39 and 30 hits; no pickaxe may ever need fewer than 30. */
 export const CANNON_HP = 6000, MIN_PICK_HITS = 30;
 // Currencies: fe = iron, au = gold (both personal, from the forge);
-// pe = Kelpie Pearls, ru = Cailleach Runes (shared by the team, from the isles).
+// pe = Kelpie Pearls, ru = Cailleach Runes (carried by whoever picks them up, from the isles).
 export const CUR = {
   fe: { name: 'Iron', color: '#c3ccd6' }, au: { name: 'Gold', color: '#ffcc4a' },
   pe: { name: 'Kelpie Pearls', color: '#6fe6ff' }, ru: { name: 'Cailleach Runes', color: '#c79bff' },
@@ -76,9 +76,10 @@ export const UNITS = [
 export const PLAYER_HP = 150;
 /** Warriors and archers barely scratch players, however upgraded they are. */
 export const MINION_VS_PLAYER = 1.5;
-export const EVENT_LEN = 80;
-export const EVENTS = [
-  { side: 0, first: 0, every: 300, cur: 'pe', count: 16, name: "The Kelpie's Pool", short: 'Kelpie' },
-  { side: 1, first: 600, every: 300, cur: 'ru', count: 20, name: "The Cailleach's Ring", short: 'Cailleach' },
+/** Treasure isles: one pearl or rune every GEN_EVERY seconds, plus surges that come at random and without warning. */
+export const GEN_EVERY = 30;
+export const GENS = [
+  { side: 0, from: 0, cur: 'pe', word: 'pearl', isle: 'west' },
+  { side: 1, from: 600, cur: 'ru', word: 'rune', isle: 'east' },
 ];
-export const nextEvent = (ev, t) => (t <= ev.first ? ev.first : ev.first + Math.ceil((t - ev.first) / ev.every) * ev.every);
+export const SURGE = { count: 10, over: 14, first: [60, 240], gap: [150, 330] };

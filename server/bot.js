@@ -1,7 +1,7 @@
 // Computer-controlled players. They use exactly the same inputs a human sends.
 import { points, toZ, toD, ISLE_X, TEAM_SIGN } from '../shared/map.js';
 import { K } from '../shared/physics.js';
-import { EVENTS, UNITS, TEAMUP, UNIT } from '../shared/items.js';
+import { GENS, SIEGE, UNITS, TEAMUP, UNIT } from '../shared/items.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -93,10 +93,10 @@ function decide(g, p, a, my, en, home) {
   const now = g.time, P = points[p.team], b = p.body, et = 1 - p.team;
   if (home && p.alive) shop(g, p, a, my, en);
   const defend = en.gates[1].hp > 0 && g.units.filter((u) => u.team === et && toD(p.team, u.z) > -12 && u.type !== UNIT.GUARD).length > 5 || en.gates[1].hp > 0 && [...g.players.values()].some((q) => q.team === et && q.alive && toD(p.team, q.body.z) > -8);
-  const evs = EVENTS.map((e, i) => ({ e, s: g.eventState[i] })).filter((o) => o.s.until > now || g.pickups.some((k) => (k.x > 0) === !!o.e.side));
+  const lying = (s) => g.pickups.filter((k) => (k.x > 0) === !!s).length, evs = GENS.filter((e, i) => g.gens[i].on || lying(e.side) >= 3);
   if (a.mode === 'gather' && now > a.until + (p.hp < 60 ? 14 : 0)) a.mode = 'push';
-  if (evs.length && !(now > 720 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 40; if (g.size === 1 || Math.random() < 0.6) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
-  if (a.mode === 'event' && !(a.ev.s.until > now || g.pickups.some((k) => (k.x > 0) === !!a.ev.e.side))) { a.mode = 'gather'; a.until = now + 25; }
+  if (evs.length && !(now > 720 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 75; if (Math.random() < (now > 1200 ? 0.3 : 0.6)) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
+  if (a.mode === 'event' && !g.gens[a.ev.side].on && !lying(a.ev.side)) { a.mode = 'gather'; a.until = now + 25; }
   if (!p.alive) { a.mode = 'gather'; a.until = now + 12 + a.seed * 10; }
   const poor = p.pick ? p.fe < 60 && p.wep === 0 : p.fe < 75;
   if (a.mode === 'push' && home && poor && now > 60 && a.life !== p.d && Math.random() < 0.08) { a.life = p.d; a.mode = 'gather'; a.until = now + 15; }
@@ -105,10 +105,11 @@ function decide(g, p, a, my, en, home) {
     if (a.mode === 'push') return;
   }
   if (a.mode === 'event') {
-    const sx = a.ev.e.side ? 1 : -1; let best = null, bd = 1e9; for (const k of g.pickups) if ((k.x > 0) === !!a.ev.e.side) { const d = D(k, b); if (d < bd) { bd = d; best = k; } }
+    const sx = a.ev.side ? 1 : -1; let best = null, bd = 1e9; for (const k of g.pickups) if ((k.x > 0) === !!a.ev.side) { const d = D(k, b); if (d < bd) { bd = d; best = k; } }
     a.goal = best ? { x: best.x, z: best.z, stop: 0.2 } : { x: sx * (ISLE_X - 5), z: (a.seed - 0.5) * 10, stop: 2 };
   } else if (a.mode === 'gather') {
     if (defend && a.seed < 0.6) return;
+    if (banking(g, p, a, my)) return;
     // alternate between forge and stall
     a.flip = (a.flip || 0) + 1; const atShop = a.flip % 34 > 27;
     a.goal = atShop ? { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 21.5), stop: 1 } : { x: P.forge.x + TEAM_SIGN[p.team], z: toZ(p.team, 26.6), stop: 1 };
@@ -128,14 +129,27 @@ function decide(g, p, a, my, en, home) {
     else a.goal = { x: (a.seed - 0.5) * 3, z: toZ(et, 68), hit: 1, r: 3.8, stop: 1 };
   }
 }
+const blessings = (my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge'].filter((k) => TEAMUP[k].cost[my.up[k]] <= pe);
+const hasHuman = (g, p) => [...g.players.values()].some((q) => q.team === p.team && !q.bot);
+/** Pearls and runes go to the clan chest. With people on the team it is theirs to spend; a clan of bots takes them out again once something can be bought. */
+function banking(g, p, a, my) {
+  if ((a.carry || 0) > g.time) { a.goal = { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 21.5), stop: 1 }; return true; }
+  const pe = p.pe + my.chest.pe, ru = p.ru + my.chest.ru, rich = !hasHuman(g, p) && (blessings(my, pe).length || ru >= (a.save || 5));
+  if (!p.pe && !p.ru && !rich) return false;
+  if (!g.nearChest(p)) { const c = points[p.team].chest; a.goal = { x: c.x, z: c.z, stop: 2 }; return true; }
+  for (const c of ['pe', 'ru']) g.moveChest(p.id, c, rich ? -1e6 : 1e6);
+  if (rich) a.carry = g.time + 14;
+  return rich;
+}
 function shop(g, p, a, my, en) {
   const s = points[p.team].shop; if (Math.hypot(p.body.x - s.x, p.body.z - s.z) > 6.8) return;
-  const can = (c) => Object.entries(c).every(([k, v]) => (k === 'fe' || k === 'au' ? p[k] : my[k]) >= v);
+  const can = (c) => Object.entries(c).every(([k, v]) => p[k] >= v);
   const tryBuy = (id, cost) => { if (can(cost)) { g.buy(p.id, id); return true; } return false; };
-  const human = [...g.players.values()].some((q) => q.team === p.team && !q.bot); // leave the shared purse to people
-  if (!human && my.ru >= 5 && (!a.save || my.ru >= a.save)) { const opts = [['giant', 24], ['troll', 15], ['catapult', 10], ['ram', 8], ['hound', 5]].filter((o) => o[1] <= my.ru); const o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
-  if (!human && my.ru >= 36 && p.wep !== 4) return tryBuy('excalibur', { ru: 36 });
-  if (!human && my.pe >= 3) { const ks = ['pillar', 'armor', 'damage', 'hearth', 'forge']; const k = ks[Math.floor(Math.random() * ks.length)]; const c = TEAMUP[k].cost[my.up[k]]; if (c && tryBuy(k, { pe: c })) return; }
+  if (!hasHuman(g, p)) {
+    if (p.ru >= 36 && p.wep !== 4) return tryBuy('excalibur', { ru: 36 });
+    if (p.ru >= (a.save || 5)) { const opts = Object.keys(SIEGE).map((k) => [k, SIEGE[k].cost.ru]).filter((o) => o[1] <= p.ru).sort((x, y) => y[1] - x[1]), o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
+    const ks = blessings(my, p.pe), k = ks[Math.floor(Math.random() * ks.length)]; if (k && tryBuy(k, { pe: TEAMUP[k].cost[my.up[k]] })) return;
+  }
   if (p.hp < 95 && p.con.haggis < 2 && tryBuy('haggis', { fe: 18 })) return;
   if (!p.pick && tryBuy('pick1', { fe: 60 })) return;
   if (p.pick === 1 && tryBuy('pick2', { au: 22 })) return;
