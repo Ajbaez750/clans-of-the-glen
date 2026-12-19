@@ -36,7 +36,7 @@ npm start        # http://localhost:3000
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
-- **Ladders** go on the enemy's front wall. Nobody can walk, wade or jump round to the sides or back of a castle.
+- **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it.
 - **The clan chest** beside the merchant's stall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
@@ -44,7 +44,7 @@ npm start        # http://localhost:3000
 - **Cailleach Runes** rise on the east isle from 10:00, one every 30 seconds. They buy rams, catapults, monsters and Excalibur.
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
-- **Death** costs everything you carry except the pickaxe. If a player lands the killing blow they take it all; what they cannot use, or all of it if a minion, monster or cannon killed you, drops in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
+- **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
 - **Winter** sets in at 12:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 
 ## Where things live

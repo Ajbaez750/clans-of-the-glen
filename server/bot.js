@@ -54,7 +54,7 @@ export function botThink(g, p) {
   const goal = a.goal || { x: P.spawn.x, z: P.spawn.z };
   [tx, tz] = route(g, p, goal.x, goal.z); if (tx === goal.x && tz === goal.z) stop = goal.stop ?? 0.8;
 
-  const bag = !foe && g.bags.find((q) => D(q, b) < 12 && Math.abs(q.y - b.y) < 2 && g.zone(q.x, q.z) === z0 && now - q.from > 0.6 && now - q.from < 25 && g.canLoot(p, q));
+  const bag = !foe && g.bags.find((q) => D(q, b) < 12 && Math.abs(q.y - b.y) < 2 && g.zone(q.x, q.z) === z0 && now - q.from > 0.6 && now - q.from < 25);
   if (bag) { tx = bag.x; tz = bag.z; stop = 0.3; }
   const atStruct = goal.hit && D(goal, b) < (goal.r || 3.4);
   const rush = goal.hit && (a.commit || 0) > now; // press the advantage instead of duelling every minion

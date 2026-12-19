@@ -11,7 +11,7 @@ export const WEAPONS = [
   { id: 'sword1', name: 'Highland Broadsword', dmg: 31, cd: 0.52, range: 3.0, arc: 0.3, cost: { fe: 45 }, desc: 'Quick, honest steel.' },
   { id: 'axe', name: 'Lochaber Axe', dmg: 44, cd: 0.78, range: 3.6, arc: 0.1, cost: { fe: 95 }, desc: 'Long reach and a wide cleave.' },
   { id: 'claymore', name: 'Claymore', dmg: 62, cd: 0.85, range: 3.7, arc: 0.1, cost: { fe: 180 }, desc: 'Great two-hand blade. Heavy swings.' },
-  { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. If you fall, your killer takes it.' },
+  { id: 'excalibur', name: 'Excalibur', dmg: 135, cd: 0.5, range: 4.4, arc: -0.2, cost: { ru: 36 }, legendary: true, desc: 'Leap with right click, crash down, cleave everything. Lost if you fall.' },
 ];
 export const SHIELDS = [
   { id: 'shield0', name: 'Wooden Targe', block: 0.5 },
@@ -42,7 +42,7 @@ export const CONSUM = {
   bolts: { name: 'Ballista Bolts ×2', give: 2, cost: { au: 9 }, desc: 'Dear, but cannons hate them.' },
   bomb: { name: 'Powder Keg', give: 1, max: 5, cost: { au: 7 }, desc: 'Throw it. Blasts people, barricades and gates.' },
   wall: { name: 'Wooden Barricade', give: 1, max: 5, cost: { au: 4 }, desc: 'Cover against arrows. Place in front of you.' },
-  ladder: { name: 'Siege Ladder', give: 1, max: 2, cost: { au: 14 }, desc: 'Place against the enemy front wall. Your warriors use it too.' },
+  ladder: { name: 'Siege Ladder', give: 1, max: 2, cost: { au: 14 }, desc: 'Place against the enemy front wall. Any player can climb it, friend or foe. Minions cannot.' },
   haggis: { name: 'Haggis', give: 1, max: 5, cost: { fe: 18 }, desc: 'Eat to restore 60 health.' },
 };
 export const TEAMUP = {

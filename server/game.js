@@ -1,4 +1,4 @@
-import { G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
+import { CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
 import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, GEN_EVERY, SURGE } from '../shared/items.js';
 import { botThink } from './bot.js';
@@ -206,6 +206,8 @@ export class Game {
     this.emit({ e: 'swing', id: p.id, hit: hits, s: structure ? 1 : 0 });
   }
   /** Cailleach's Winter: after 12 minutes the old stones grow brittle, so sieges always end. */
+  /** Frozen powder: how many times longer cannons take to reload, ever slower as winter deepens. */
+  get slowPowder() { const m = Math.max(0, this.time / 60 - 12); return 1 + 0.08 * m + 0.01 * m * m; }
   get frost() { const m = Math.max(0, this.time / 60 - 12); return 1 + 0.3 * m + 0.035 * m * m; }
   boxDist(p, b) { const x = clamp(p.body.x, b.x0, b.x1), z = clamp(p.body.z, b.z0, b.z1); return Math.hypot(p.body.x - x, p.body.z - z); }
   facing(p, min, b) { const x = clamp(p.body.x, b.x0, b.x1) - p.body.x, z = clamp(p.body.z, b.z0, b.z1) - p.body.z, l = Math.hypot(x, z) || 1; return (x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw)) / l > min; }
@@ -284,8 +286,8 @@ export class Game {
     const killer = src.kind === 'p' ? src : v.lastHitBy && this.time - v.lastHitT < 8 ? v.lastHitBy : null;
     let name = src.kind === 'u' ? ['a warrior', 'an archer', 'a giant', 'a troll', 'the Cù-Sìth', 'a ram', 'a catapult', 'a tower archer'][src.type] : src.kind === 'cannon' ? 'a cannon' : 'the glen';
     if (killer) { killer.k++; name = killer.name; killer.info = true; killer.fe += 10; killer.au += 1; killer.dirty = true; this.emit({ e: 'got', id: killer.id, c: 'fe', n: 10 }); this.emit({ e: 'got', id: killer.id, c: 'au', n: 1 }); } // bounty
-    // Everything but the pickaxe is lost. A player who lands the killing blow takes it all; otherwise it lies where the victim fell.
-    const bag = { fe: v.fe, au: v.au, pe: v.pe, ru: v.ru, con: { ...v.con }, gear: [['wep', v.wep], ['sh', v.sh], ['arm', v.arm], ['rng', v.rng]].filter((g) => g[1]), x: v.body.x, y: v.body.y, z: v.body.z };
+    // Gear and supplies are gone for good (the pickaxe stays). Only currency changes hands: to the player who landed the killing blow, else onto the ground.
+    const bag = { fe: v.fe, au: v.au, pe: v.pe, ru: v.ru, x: v.body.x, y: v.body.y, z: v.body.z };
     v.fe = v.au = v.pe = v.ru = 0; v.wep = v.sh = v.arm = v.rng = 0; for (const c in v.con) v.con[c] = 0; v.slot = 1; v.dirty = true; v.info = true;
     if (src.kind === 'p' && src.alive) this.takeLoot(src, bag);
     this.dropBag(bag);
@@ -293,26 +295,8 @@ export class Game {
   }
 
   // ------------------------------------------------------------ loot
-  bagEmpty(b) { return !CURS.some((c) => b[c] > 0) && !b.gear.length && !Object.values(b.con).some((n) => n > 0); }
-  /** Is this piece of gear an upgrade? A ballista is a specialist's tool, so it never replaces a bow by itself. */
-  wants(p, f, i) { return f === 'rng' ? !p.rng || (p.rng === 1 && i === 2) : i > p[f]; }
-  room(p, c) { return CONSUM[c].max ? Math.max(0, CONSUM[c].max - p.con[c]) : Infinity; }
-  canLoot(p, b) { return CURS.some((c) => b[c] > 0) || b.gear.some(([f, i]) => this.wants(p, f, i)) || Object.keys(b.con).some((c) => b.con[c] > 0 && this.room(p, c) > 0); }
-  /** Hand over everything the player can use; whatever they cannot stays in the bag. */
-  takeLoot(p, b) {
-    const got = [];
-    for (const c of CURS) if (b[c] > 0) { p[c] += b[c]; this.emit({ e: 'got', id: p.id, c, n: b[c] }); b[c] = 0; }
-    const L = { wep: WEAPONS, sh: SHIELDS, arm: ARMORS, rng: RANGED }, left = [];
-    for (const [f, i] of b.gear) {
-      if (!this.wants(p, f, i)) { left.push([f, i]); continue; }
-      if (p[f]) left.push([f, p[f]]); // their old piece goes in the bag
-      p[f] = i; p.info = true; got.push(L[f][i].name);
-      if (f === 'wep' && i === 4) this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has taken Excalibur!` });
-    }
-    b.gear = left;
-    for (const c in b.con) { const n = Math.min(b.con[c], this.room(p, c)); if (n > 0) { p.con[c] += n; b.con[c] -= n; got.push(`${n} ${{ arrows: 'arrows', bolts: 'bolts', bomb: 'powder keg', wall: 'barricade', ladder: 'ladder', haggis: 'haggis' }[c]}`); } }
-    p.dirty = true; if (got.length) this.emit({ e: 'toast', to: p.id, m: 'Looted: ' + got.join(', ') });
-  }
+  bagEmpty(b) { return !CURS.some((c) => b[c] > 0); }
+  takeLoot(p, b) { for (const c of CURS) if (b[c] > 0) { p[c] += b[c]; this.emit({ e: 'got', id: p.id, c, n: b[c] }); b[c] = 0; } p.dirty = true; }
   dropBag(b) {
     if (this.bagEmpty(b)) return; if (this.bags.length >= 40) this.endBag(this.bags[0], 0);
     b.id = this.nextId++; b.y = Math.max(-0.7, floorAt(b.x, b.z, b.y + 0.3, null)) + 0.45; b.until = this.time + 90; b.from = this.time;
@@ -322,7 +306,7 @@ export class Game {
   stepBags() {
     for (const b of [...this.bags]) {
       if (this.time > b.until) { this.endBag(b, 0); continue; }
-      for (const p of this.players.values()) if (p.alive && (p.body.x - b.x) ** 2 + (p.body.z - b.z) ** 2 < 2.6 && Math.abs(p.body.y + 0.4 - b.y) < 2.4 && this.canLoot(p, b)) { this.takeLoot(p, b); if (this.bagEmpty(b)) { this.endBag(b, p.id); break; } }
+      for (const p of this.players.values()) if (p.alive && (p.body.x - b.x) ** 2 + (p.body.z - b.z) ** 2 < 2.6 && Math.abs(p.body.y + 0.4 - b.y) < 2.4) { this.takeLoot(p, b); this.endBag(b, p.id); break; }
     }
   }
 
@@ -515,9 +499,8 @@ export class Game {
     const s = UNITS[u.type]; u.cd -= DT; u.moving = false;
     if (u.stT > 0) u.stT -= DT; else u.st = 0;
     if (u.wind) { u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
-    if (u.path) return this.stepPath(u, s);
     u.think -= DT;
-    if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); if (u.type === WARRIOR && !u.struct) this.tryLadder(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
+    if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
     let t = u.tgt;
     if (t && (t.hp <= 0 || t.alive === false)) { t = u.tgt = null; u.think = 0; }
     if (t) {
@@ -548,19 +531,6 @@ export class Game {
     else if (Math.abs(dx) > sp * 0.12 && !this.blocked(u, u.x + Math.sign(dx) * sp, u.z)) u.x += Math.sign(dx) * sp * 0.85;
     else if (Math.abs(dz) > sp * 0.12 && !this.blocked(u, u.x, u.z + Math.sign(dz) * sp)) u.z += Math.sign(dz) * sp * 0.85;
     else { const side = u.id % 2 ? 1 : -1, px = -dz * side, pz = dx * side; if (!this.blocked(u, u.x + px, u.z + pz)) { u.x += px; u.z += pz; } else if (!this.blocked(u, u.x - px, u.z - pz)) { u.x -= px; u.z -= pz; } }
-  }
-  tryLadder(u) {
-    const et = 1 - u.team, de = toD(et, u.z); if (de < -9 || de > 0 || this.teams[et].gates[0].hp <= 0 || u.id % 3 === 0) return;
-    const l = this.ladders.find((l) => l.team === u.team && l.front && (l.users = this.units.filter((q) => q.path && q.ladder === l).length) < 5); if (!l) return;
-    u.ladder = l; const Z = (d) => toZ(et, d);
-    u.path = [[Math.sign(l.x) * 4, 0, Z(-7)], [l.x, 0, Z(-7)], [l.x, 0, Z(-0.7)], [l.x, WALL_Y + 1.2, Z(-0.7), 1], [l.x, WALL_Y, Z(2.2)], [l.x, WALL_Y + 1.1, Z(4.7)], [l.x, 0, Z(6.6), 2]];
-  }
-  stepPath(u, s) {
-    const p = u.path[0]; if (u.ladder && u.ladder.hp <= 0 && u.path.length > 3) { u.path = null; u.y = 0; return; }
-    const dx = p[0] - u.x, dy = p[1] - u.y, dz = p[2] - u.z, d = Math.hypot(dx, dy, dz), sp = (p[3] === 1 ? 2.2 : p[3] === 2 ? 9 : s.speed) * DT;
-    u.moving = true; if (Math.hypot(dx, dz) > 0.2) u.yaw = Math.atan2(-dx, -dz);
-    if (d <= sp) { u.x = p[0]; u.y = p[1]; u.z = p[2]; u.path.shift(); if (!u.path.length) { u.path = null; u.ladder = null; u.think = 0; } }
-    else { u.x += dx / d * sp; u.y += dy / d * sp; u.z += dz / d * sp; }
   }
   unitAttack(u, t, s) {
     u.cd = s.cd * (0.92 + Math.random() * 0.16); u.st = 1; u.stT = Math.min(0.8, s.cd * 0.7);
@@ -596,7 +566,7 @@ export class Game {
   separate() {
     const U = this.units, n = U.length, odd = this.tick & 1;
     for (let i = odd; i < n; i += 2) {
-      const a = U[i]; if (a.type === GUARD || a.path || a.hp <= 0) continue; const ra = UNITS[a.type].r; let px = 0, pz = 0;
+      const a = U[i]; if (a.type === GUARD || a.hp <= 0) continue; const ra = UNITS[a.type].r; let px = 0, pz = 0;
       for (let j = 0; j < n; j++) {
         if (i === j) continue; const b = U[j]; const dz = a.z - b.z; if (dz > 2.6 || dz < -2.6) continue; const dx = a.x - b.x; if (dx > 2.6 || dx < -2.6) continue;
         if (b.type === GUARD || Math.abs(a.y - b.y) > 2) continue;
@@ -612,12 +582,14 @@ export class Game {
   /** Can this cannon shoot at a spot? Only ever in the half-circle it faces, never behind it. Front pair: anyone outside the walls, right up to the front gate. Back pair: the courtyard. */
   cannonReach(T, c, x, y, z, isPlayer) {
     const d = toD(T.t, z), ax = Math.abs(x);
-    if (d >= toD(T.t, c.z)) return false; // it cannot turn round
+    const lean = this.cannonLean(T, c); if ((toD(T.t, c.z) - d) * Math.cos(lean) - (x - c.x) * TEAM_SIGN[T.t] * Math.sin(lean) <= 0) return false; // it cannot turn round
     if (c.idx >= 2) return d > 2 && d < 48.5 && ax < 28 && y < 6;
     if (((ax < 32.5 && d > 0 && d < 50) || (ax < 15.5 && d < 76 && d > 0)) && !(ax < 4 && d < 2.6 && y < 6)) return false; // past the gate, or up on the walls
     if (isPlayer && !(d > -20 && ax < 52)) return false; // players only once they are over the moat bridge (or wading the moat)
     return d < 90 && (x - c.x) ** 2 + (z - c.z) ** 2 < 62 ** 2;
   }
+  /** How far a cannon's forward direction leans toward the gate: front pair only. */
+  cannonLean(T, c) { return c.idx < 2 ? Math.sign(c.x * TEAM_SIGN[T.t]) * CANNON.tilt : 0; }
   stepCannons() {
     for (const T of this.teams) for (const c of T.cannons) {
       if (c.hp <= 0) continue;
@@ -632,8 +604,8 @@ export class Game {
       if (!best) continue;
       // the ball follows whoever it was fired at; only the back pair also bursts
       const tp = best.body || best, d = Math.sqrt(bd), TT = 0.35 + d / 42, isP = best.kind === 'p';
-      const ahead = T.t ? Math.PI : 0, turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
-      c.yaw = ahead + clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.55, 1.55); c.cd = (inner ? 2.2 : 2.4) * (1 + 0.08 * Math.max(0, this.time / 60 - 12)); // powder freezes in the late winter, so the cannons slow down
+      const ahead = (T.t ? Math.PI : 0) + this.cannonLean(T, c), turn = Math.atan2(-(tp.x - c.x), -(tp.z - c.z)) - ahead;
+      c.yaw = ahead + clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -1.55, 1.55); c.cd = (inner ? 2.2 : 2.4) * this.slowPowder; // powder freezes in the late winter, so the cannons slow down
       this.lobs.push({ t: TT, dmg: isP ? 36 : 75, v: best, src: c, x: tp.x, y: tp.y, z: tp.z, k: 'ball', area: inner ? (isP ? 22 : 40) : 0 });
       this.emit({ e: 'lob', k: 'ball', a: [r2(c.x - Math.sin(c.yaw) * 2.4), r2(c.y + 1.3), r2(c.z - Math.cos(c.yaw) * 2.4)], b: [r2(tp.x), r2(tp.y + 1), r2(tp.z)], T: r2(TT), s: inner ? 1 : 0, c: [T.t, c.idx, r2(c.yaw)], v: isP ? [1, best.id] : [0, best.id & 0xffff] });
     }
@@ -717,7 +689,7 @@ export class Game {
     const U = this.units, b = Buffer.allocUnsafe(6 + U.length * 14);
     b.writeUInt8(1, 0); b.writeUInt32LE(this.tick, 1); b.writeUInt8(U.length, 5); let o = 6;
     for (const u of U) {
-      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8(u.type | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5) | ((u.path && u.path[0][3] === 1 ? 1 : 0) << 6), o + 2);
+      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8(u.type | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5), o + 2);
       b.writeInt16LE(Math.round(u.x * 100), o + 3); b.writeInt16LE(Math.round(u.y * 100), o + 5); b.writeInt16LE(Math.round(u.z * 100), o + 7);
       b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9); b.writeUInt8(Math.max(1, Math.round(u.hp / u.max * 255)), o + 10);
       b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(0, o + 13); o += 14;
