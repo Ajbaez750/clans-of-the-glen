@@ -47,6 +47,9 @@ export const STAIRS = [[-23, 12, -1], [23, 37.5, 1]];
 export const CANNON = { x: 31.6, d: -5, x2: 33.7, d2: 48.6, tilt: 0.23 };
 // the clan chest stands against the end of the merchant's counter, its front to the middle of the courtyard
 export const CHEST = { x: 10.5, d: 25.1 };
+// the stone that holds Excalibur comes up on the cross road, on one side of the middle or the other
+export const SWORD_X = [-30, 30];
+export const swordBox = (x) => ({ x0: x - 0.95, x1: x + 0.95, z0: -0.95, z1: 0.95, y0: -1, y1: terrain(x, 0) + 1.3 });
 export const BUTTRESS_D = [15, 30];
 export const castles = [null, null];
 export const midStatics = [];

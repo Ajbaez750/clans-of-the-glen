@@ -6,6 +6,7 @@ const M4 = THREE.Matrix4, V = THREE.Vector3;
 const SKIN = [0xf2c39c, 0xe9b48c, 0xd69a70, 0xf6cfae], HAIR = [0xb5482a, 0x3a2a24, 0xd98a3a, 0x6b3d28, 0xe8c27a, 0x23202c];
 export const HUMAN = { hip: 0.88, torso: 0.56, shX: 0.25, shY: 0.5, ua: 0.28, la: 0.27, ul: 0.43, hipX: 0.11, head: 0.6 };
 const GIANT_D = { hip: 0.80, torso: 0.66, shX: 0.43, shY: 0.6, ua: 0.4, la: 0.42, ul: 0.38, hipX: 0.19, head: 0.7 };
+const GOLEM_D = { hip: 0.6, torso: 0.74, shX: 0.6, shY: 0.6, ua: 0.46, la: 0.5, ul: 0.28, hipX: 0.27, head: 0.8 };
 const TROLL_D = { hip: 0.66, torso: 0.74, shX: 0.5, shY: 0.62, ua: 0.44, la: 0.46, ul: 0.3, hipX: 0.25, head: 0.66 };
 
 // ---------------------------------------------------------------- skeleton
@@ -48,6 +49,12 @@ export function poseHuman(p, s) {
     else if (a === 8) { p.aR = 1.2; p.eR = 1.9 + Math.sin(at * 30) * 0.12; p.aRy = 0.5; p.hx = -0.15; }
   }
   if (s.stun) { p.lean = -0.25; p.hx = 0.5; p.roll = Math.sin(t * 9) * 0.1; p.aL = -0.4; p.aR = -0.4; p.kL = p.kR = 0.4; p.y -= 0.06; }
+  return p;
+}
+/** The golem: ponderous, knuckles near the ground. duck (0..1) is how far it stoops to fit under an arch. */
+export function poseGolem(p, s, duck) {
+  poseBrute(p, s, false); const m = clamp01(s.spd / 0.9); p.lean += 0.1 + duck * 0.75; p.hx = 0.05 - duck * 0.35; p.y -= duck * 0.2 + 0.02; p.roll *= 1.6; p.aLz = 0.34 - duck * 0.2; p.aRz = -p.aLz; p.lL += duck * 0.55; p.lR += duck * 0.55; p.kL += duck * 1.0; p.kR += duck * 1.0;
+  if (!s.anim) { p.eL = p.eR = 0.35; p.aL *= 0.7; p.aR *= 0.7; p.y += Math.abs(Math.sin(s.ph)) * 0.02 * m; }
   return p;
 }
 /** Giants and trolls: slow, heavy, two-handed ground blows. */
@@ -120,6 +127,35 @@ function trollParts(team) {
   return P.map((g) => g.build());
 }
 
+/** Cairn Golem, an original: a ruined round tower that got up and walked. Peat fire burns in its chest, a carved ring-stone serves as its head, capstones as shoulders, millstones as fists. */
+function golemParts(team) {
+  const tc = TEAM[team], P = Array.from({ length: 10 }, () => new Geo()), [T, H, aL, fL, aR, fR, uL, lL, uR, lR] = P, A = 0x8d8f9c, B = 0x757886, C = 0xa9abb6, D = 0x565967, F = 0xffa22e, F2 = 0xffe27a, M = 0x6d8f45, HE = 0xa765b5, rnd = (n) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1;
+  // a course of dry-laid blocks round a centre
+  const course = (g, y, r, h, n, o = 0, sz = 0.94, skip = null) => { for (let i = 0; i < n; i++) { const a = (i + o) / n * 6.283; if (skip && skip(a)) continue; const k = rnd(i * 3.7 + y * 31 + r), w = 6.283 * r / n * 0.98; g.box(w, h * (0.9 + k * 0.1), 0.15 + k * 0.06, { p: [Math.sin(a) * r, y, Math.cos(a) * r * sz], r: [(k - 0.5) * 0.1, a, (k - 0.5) * 0.07], c: [A, B, C, A, 0x99917f][Math.floor(k * 5)] }); } };
+  // torso: the broch, wide at the shoulder, with a hearth mouth in front
+  const mouth = (a) => Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.42;
+  T.cyl(0.46, 0.33, 0.86, 14, { p: [0, 0.35, 0], s: [1, 1, 0.9], c: 0x3a3440 });
+  [[-0.02, 0.36, 10], [0.12, 0.41, 11], [0.26, 0.46, 12], [0.4, 0.5, 13], [0.54, 0.52, 13], [0.68, 0.49, 13]].forEach(([y, r, n], i) => course(T, y, r, 0.145, n, i * 0.5, 0.92, i > 0 && i < 4 ? mouth : null));
+  for (const x of [-1, 1]) T.box(0.1, 0.46, 0.17, { p: [x * 0.2, 0.26, -0.43], r: [0, 0, x * 0.05], c: C }); T.box(0.62, 0.11, 0.2, { p: [0, 0.515, -0.45], r: [0, 0, 0.03], c: C }); T.box(0.4, 0.09, 0.2, { p: [0, 0.02, -0.41], c: B });
+  T.box(0.32, 0.42, 0.06, { p: [0, 0.27, -0.36], c: 0xd9481c }); for (let i = 0; i < 9; i++) T.ico(0.06 + rnd(i) * 0.04, 1, { p: [(rnd(i + 4) - 0.5) * 0.28, 0.1 + rnd(i + 9) * 0.1, -0.41], c: i % 3 ? 0xff6a1e : 0x4a2a22 }); for (const [x, h, c] of [[-0.09, 0.24, F], [0.02, 0.36, F], [0.1, 0.22, F], [-0.02, 0.22, F2], [0.06, 0.14, F2]]) T.cone(0.065, h, 5, { p: [x, 0.12 + h / 2, -0.415], c, c2: c === F ? 0xff5a1a : 0xffffff });
+  for (const a of [1.25, 1.95, -1.25, -1.95, 0.35, -0.35]) T.box(0.07, 0.11, 0.06, { p: [Math.sin(a) * 0.6, 0.5, Math.cos(a) * 0.55], r: [0, a, 0], c: F, c2: F2 });
+  for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; if (i % 3 !== 1) T.box(0.16, 0.17, 0.14, { p: [Math.sin(a) * 0.43, 0.83, Math.cos(a) * 0.39], r: [0, a, (rnd(i) - 0.5) * 0.2], c: i % 2 ? A : B }); } T.cyl(0.44, 0.48, 0.07, 14, { p: [0, 0.77, 0], s: [1, 1, 0.92], c: M, c2: 0x8fb25a }); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.22 + (i % 3) * 0.11; T.ico(0.05 + (i % 3) * 0.015, 1, { p: [Math.sin(a) * r, 0.83, Math.cos(a) * r], c: i % 2 ? HE : M, c2: i % 2 ? 0xd9a3e0 : 0x9cc063 }); }
+  // the clan's colours: a rope belt and a long torn banner, with a carved boss
+  T.torus(0.385, 0.04, { p: [0, -0.1, 0], r: [1.57, 0, 0], s: [1, 0.94, 1], c: 0xc9a86a }, 6.283, 6, 20); T.box(0.3, 0.42, 0.03, { p: [0, -0.3, -0.4], r: [0.08, 0, 0], c: tc.main }); T.box(0.05, 0.42, 0.034, { p: [0.07, -0.3, -0.402], r: [0.08, 0, 0], c: 0xe8c65a }); for (const x of [-0.1, 0, 0.1]) T.cone(0.055, 0.11, 3, { p: [x, -0.55, -0.385], r: [Math.PI, 0, 0], c: tc.main }); T.cyl(0.11, 0.11, 0.07, 10, { p: [0, -0.09, -0.42], r: [1.57, 0, 0], c: GOLD }); T.ico(0.06, 1, { p: [0, -0.09, -0.46], c: tc.light });
+  // head: a carved ring-stone, hollow ring above a stern brow, spiral burning in the middle
+  H.shape([[-0.2, -0.1], [0.2, -0.1], [0.25, 0.16], [0.2, 0.36], [-0.19, 0.38], [-0.25, 0.14]], 0.24, { p: [0, 0, -0.06], c: A, c2: C }); H.torus(0.24, 0.075, { p: [0, 0.5, -0.05], c: B }, 6.283, 6, 14); for (let i = 0; i < 8; i++) { const a = i * 0.785; H.box(0.1, 0.06, 0.17, { p: [Math.sin(a) * 0.245, 0.5 + Math.cos(a) * 0.245, -0.05], r: [0, 0, -a], c: i % 2 ? C : A }); } H.torus(0.1, 0.02, { p: [0, 0.5, -0.05], c: F }, 4.9, 5, 16); H.ico(0.05, 1, { p: [0, 0.5, -0.05], c: F2 });
+  H.box(0.46, 0.09, 0.14, { p: [0, 0.215, -0.17], r: [0.2, 0, 0], c: D }); for (const x of [-1, 1]) { H.box(0.13, 0.055, 0.05, { p: [x * 0.105, 0.145, -0.185], r: [0, 0, x * 0.28], c: F, c2: F2 }); H.box(0.03, 0.17, 0.03, { p: [x * 0.175, -0.0, -0.185], r: [0, 0, -x * 0.25], c: F }); } H.box(0.07, 0.13, 0.08, { p: [0, 0.09, -0.19], c: C }); H.box(0.34, 0.12, 0.2, { p: [0, -0.1, -0.11], r: [-0.1, 0, 0], c: B }); for (const x of [-0.1, 0, 0.1]) H.box(0.045, 0.05, 0.04, { p: [x, -0.035, -0.2], c: D }); for (let i = 0; i < 6; i++) H.cone(0.05, 0.2, 5, { p: [-0.13 + i * 0.052, -0.22 - (i % 2) * 0.03, -0.12], r: [Math.PI, 0, 0], c: i % 2 ? M : 0x8fb25a });
+  const arm = (u, f, s) => {
+    // capstone shoulder, slab upper arm bound with rope, then a stack of slabs ending in a millstone
+    u.box(0.52, 0.16, 0.56, { p: [s * 0.08, 0.15, 0], r: [0, 0.25 * s, -s * 0.16], c: C }); u.box(0.42, 0.13, 0.46, { p: [s * 0.06, 0.03, 0], r: [0, -0.3 * s, -s * 0.08], c: B }); for (let i = 0; i < 5; i++) u.ico(0.055 + (i % 2) * 0.02, 1, { p: [s * (0.02 + (i % 3) * 0.09), 0.25 - s * 0 - (i % 3) * 0.02, -0.16 + i * 0.08], c: i % 2 ? HE : M, c2: i % 2 ? 0xd9a3e0 : 0x9cc063 });
+    u.add(new THREE.DodecahedronGeometry(0.17), { p: [0, -0.14, 0], s: [1, 1.1, 1], c: A }); u.box(0.25, 0.26, 0.26, { p: [0, -0.32, 0], r: [0, 0.4, 0.05 * s], c: B }); u.torus(0.17, 0.028, { p: [0, -0.22, 0], r: [1.57, 0, 0], c: 0xc9a86a }, 6.283, 5, 12); u.sph(0.1, { p: [0, -0.46, 0], c: F, c2: F2 }, 8, 6);
+    for (let i = 0; i < 3; i++) f.box(0.3 + i * 0.035, 0.13, 0.31 + i * 0.03, { p: [s * 0.01 * i, -0.09 - i * 0.135, 0], r: [0, i * 0.5 * s, (i - 1) * 0.06], c: [A, C, B][i] }); for (const z of [-0.168, 0.168]) f.box(0.035, 0.24, 0.02, { p: [0, -0.22, z * 1.06], c: F }); f.torus(0.2, 0.03, { p: [0, -0.43, 0], r: [1.57, 0, 0], c: tc.main }, 6.283, 5, 14);
+    f.cyl(0.33, 0.33, 0.26, 14, { p: [0, -0.66, 0], r: [0, 0, 1.57], c: C, c2: A }); f.cyl(0.345, 0.345, 0.05, 14, { p: [0, -0.66, 0], r: [0, 0, 1.57], c: D }); for (const x of [-1, 1]) { f.cyl(0.11, 0.11, 0.03, 10, { p: [x * 0.135, -0.66, 0], r: [0, 0, 1.57], c: D }); f.cyl(0.06, 0.06, 0.035, 8, { p: [x * 0.14, -0.66, 0], r: [0, 0, 1.57], c: F }); for (let i = 0; i < 8; i++) { const a = i * 0.785; f.box(0.015, 0.16, 0.022, { p: [x * 0.135, -0.66 + Math.cos(a) * 0.21, Math.sin(a) * 0.21], r: [a, 0, 0], c: B }); } }
+  }; arm(aL, fL, -1); arm(aR, fR, 1);
+  const leg = (u, l, s) => { u.box(0.34, 0.2, 0.36, { p: [0, -0.06, 0], r: [0, 0.3 * s, 0], c: B }); u.box(0.3, 0.14, 0.32, { p: [0, -0.21, 0], r: [0, -0.2 * s, 0.05], c: A }); l.sph(0.09, { p: [0, 0.01, 0], c: F, c2: F2 }, 8, 6); l.box(0.34, 0.12, 0.36, { p: [0, -0.07, 0], r: [0, 0.2 * s, 0], c: C }); l.box(0.4, 0.11, 0.44, { p: [0, -0.18, -0.02], r: [0, -0.15 * s, 0], c: A }); l.box(0.46, 0.1, 0.56, { p: [0, -0.28, -0.05], r: [0, 0.08 * s, 0], c: B }); for (const x of [-0.14, 0, 0.14]) l.box(0.11, 0.08, 0.1, { p: [x, -0.28, -0.34], r: [0, rnd(x + 3) * 0.3, 0], c: C }); l.ico(0.07, 1, { p: [s * 0.15, -0.11, 0.12], s: [1.2, 0.5, 1.2], c: M, c2: 0x9cc063 }); }; leg(uL, lL, -1); leg(uR, lR, 1);
+  return P.map((g) => g.build());
+}
+
 // ---------------------------------------------------------------- weapons (grip at origin, business end towards -z)
 const wcache = {};
 export function itemGeo(k) {
@@ -170,13 +206,13 @@ export class Crowd {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), 30); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], 40);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
-      mk('h' + t, houndParts(t), 6, 1.2); mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
+      mk('golem' + t, golemParts(t), 5, 2); mk('h' + t, houndParts(t), 6, 1.2); mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
     }
   }
   /** u: {type, team, x,y,z,yaw, spd, ph, at, st, id, die(0..1), climb} */
   draw(u, t) {
     const T = u.team, ty = u.type; qy.setFromEuler(e.set(u.die ? -u.die * 1.5 : 0, u.yaw, 0, 'YXZ'));
-    const S = ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
+    const S = ty === 8 ? 5.5 : ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
     const s = { spd: u.spd, ph: u.ph, t: t + u.id, seed: u.id % 7, anim: 0, at: u.at, climb: u.climb };
     if (ty <= 1 || ty === 7) {
       const ar = ty !== 0, v = (u.id >> 1) & 1; s.bowHeld = ar; if (u.st && ar) s.aim = 1; if (u.st && !ar) s.anim = [10, 3, 2][u.id % 3]; poseHuman(pose, s); if (!ar && !u.st) { pose.aR = 0.75 + pose.aR * 0.3; pose.eR = 0.75; pose.wr = 0; }
@@ -186,7 +222,7 @@ export class Crowd {
     } else if (ty === 2 || ty === 3) {
       s.anim = u.st; poseBrute(pose, s, ty === 3); const D = ty === 2 ? GIANT_D : TROLL_D; solve(D, pose, root, mats); const B = this.b[(ty === 2 ? 'g' : 't') + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
       weaponMat(mats, pose, D.la, off); this.b[(ty === 2 ? 'maul' : 'club') + T][0].push(off);
-    } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
+    } else if (ty === 8) { s.anim = u.st; poseGolem(pose, s, u.duck || 0); solve(GOLEM_D, pose, root, mats); const B = this.b['golem' + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]); } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
   }
   flush() { for (const k in this.b) for (const b of this.b[k]) b.flush(); }
 }
@@ -260,4 +296,4 @@ export function merchant(scene, team, x, z, yaw) {
   return (t, dt) => { const s = { spd: 0, ph: 0, t, seed: team, anim: 0, at: 1 }; h.draw(x, 0.32, z, yaw + Math.sin(t * 0.5) * 0.2, s, dt, 0, 1.08); ap.matrix.copy(h.mats[0]); hm.matrix.copy(h.mats[1]); ap.matrixWorldNeedsUpdate = hm.matrixWorldNeedsUpdate = true; };
 }
 /** geometry for shop icons */
-export function siegeGeo(k) { if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : trollParts)(1); p[1].translate(0, k === 'giant' ? 0.7 : 0.66, 0); return [p[0], p[1]]; }
+export function siegeGeo(k) { if (k === 'golem') { const p = golemParts(1); const m = ident(); solve(GOLEM_D, poseGolem(newPose(), { t: 0, ph: 0, spd: 0, seed: 0, anim: 0, at: 1 }, 0), new M4(), m); return p.map((g, i) => g.clone().applyMatrix4(m[i])); } if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : trollParts)(1); p[1].translate(0, k === 'giant' ? 0.7 : 0.66, 0); return [p[0], p[1]]; }

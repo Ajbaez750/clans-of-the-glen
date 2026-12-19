@@ -1,11 +1,11 @@
-import { CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
+import { SWORD_X, swordBox, CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, SWORD } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
-const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD } = UNIT;
-const MON = (t) => t === GIANT || t === TROLL || t === HOUND;
+const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD, GOLEM } = UNIT;
+const MON = (t) => t === GIANT || t === TROLL || t === HOUND || t === GOLEM;
 const SIEGE_T = (t) => t === RAM || t === CATAPULT;
 const r2 = (v) => Math.round(v * 100) / 100;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -20,6 +20,7 @@ export class Game {
     this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
     this.gens = GENS.map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
+    this.sword = { st: 0, x: 0 }; // 0 asleep, 1 foretold, 2 in the stone, 3 taken
     this.teams = [0, 1].map((t) => {
       const gh = 2000 + 350 * size;
       return {
@@ -60,7 +61,7 @@ export class Game {
   }
   rebuildBoxes() {
     this.ladders = this.props.filter((p) => p.type === 'ladder');
-    const walls = this.props.filter((p) => p.type === 'wall').map((p) => p.box);
+    const walls = this.props.filter((p) => p.type === 'wall').map((p) => p.box); if (this.sword.st === 2) walls.push(swordBox(this.sword.x));
     for (const t of [0, 1]) {
       const en = this.teams[1 - t];
       this.boxes[t] = [...walls, ...en.gates.filter((g) => g.hp > 0).map((g) => g.box)];
@@ -72,7 +73,7 @@ export class Game {
       if (!i || typeof i.q !== 'number' || i.q <= p.lastQueued) continue;
       p.lastQueued = i.q;
       const n = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : 0);
-      p.queue.push({ q: i.q, mx: n(i.mx, -1, 1), mz: n(i.mz, -1, 1), yaw: n(i.yaw, -1e4, 1e4), pitch: n(i.pitch, -1.55, 1.55), ay: n(i.ay ?? i.yaw, -1e4, 1e4), ap: n(i.ap ?? i.pitch, -1.55, 1.55), k: i.k & 31, s: clamp(i.s | 0, 1, 7) });
+      p.queue.push({ q: i.q, mx: n(i.mx, -1, 1), mz: n(i.mz, -1, 1), yaw: n(i.yaw, -1e4, 1e4), pitch: n(i.pitch, -1.55, 1.55), ay: n(i.ay ?? i.yaw, -1e4, 1e4), ap: n(i.ap ?? i.pitch, -1.55, 1.55), k: i.k & 63, s: clamp(i.s | 0, 1, 7) });
     }
     if (p.queue.length > 20) p.queue.splice(0, p.queue.length - 20);
   }
@@ -239,7 +240,8 @@ export class Game {
         }
       }
       dmg *= (1 - ARMORS[v.arm].red) * (1 - 0.08 * this.teams[v.team].up.armor);
-      v.hp -= dmg; if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; }
+      v.hp -= dmg; if (v.pull > 0 && dmg > 0) { v.pull = 0; v.pulling = false; this.emit({ e: 'pull', id: v.id, on: 0 }); this.emit({ e: 'toast', to: v.id, m: 'You were hit. The sword slips back into the stone.', bad: 1 }); }
+      if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; }
       if (o.melee && sp && !(src.kind === 'u' && src.type <= ARCHER)) { const dx = v.body.x - sp.x, dz = v.body.z - sp.z, l = Math.hypot(dx, dz) || 1, f = o.heavy ? 9 : 4.5; v.body.vx += dx / l * f; v.body.vz += dz / l * f; }
       this.emit({ e: 'hurt', id: v.id, n: Math.round(dmg), by: byP ? byP.id : 0 });
       if (v.hp <= 0) this.killPlayer(v, src, o);
@@ -255,7 +257,7 @@ export class Game {
           const fe = big ? 40 : 3, au = big ? 12 : v.type === ARCHER || Math.random() < 0.34 ? 1 : 0; byP.fe += fe; byP.au += au; byP.dirty = true;
           this.emit({ e: 'got', id: byP.id, c: 'fe', n: fe }); if (au) this.emit({ e: 'got', id: byP.id, c: 'au', n: au });
         }
-        if (MON(v.type)) this.emit({ e: 'feed', m: `${byP ? byP.name : TEAM_NAME[1 - v.team]} slew ${TEAM_NAME[v.team]}'s ${SIEGE[['', '', 'giant', 'troll', 'hound'][v.type]].name}`, team: 1 - v.team });
+        if (MON(v.type)) this.emit({ e: 'feed', m: `${byP ? byP.name : TEAM_NAME[1 - v.team]} slew ${TEAM_NAME[v.team]}'s ${SIEGE[['', '', 'giant', 'troll', 'hound', '', '', '', 'golem'][v.type]].name}`, team: 1 - v.team });
         this.emit({ e: 'die', id: v.id });
       }
     } else if (v.kind === 'prop') { v.hp -= dmg; if (v.hp <= 0) this.removeProp(v); }
@@ -349,7 +351,7 @@ export class Game {
       if (!pay(it.cost)) return fail('Not enough ' + this.short(it.cost) + '.');
       p[f] = i; p.info = true;
       if (f === 'rng') { if (i === 3) { p.con.bolts += it.ammo; } else p.con.arrows += it.ammo; }
-      if (i === 4 && f === 'wep') this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has drawn Excalibur!` });
+     
       this.emit({ e: 'bought', id, item }); return null;
     }
     if (CONSUM[item]) {
@@ -366,9 +368,9 @@ export class Game {
     if (SIEGE[item]) {
       const it = SIEGE[item];
       if (item === 'giant' && this.teams[1 - p.team].gates.every((g) => g.hp <= 0)) return fail('No gates are left for a giant to break.');
-      if (this.units.filter((u) => u.team === p.team && u.type >= 2 && u.type < GUARD).length >= 5) return fail('Your siege force is at its limit of 5.');
+      if (this.units.filter((u) => u.team === p.team && u.type >= 2 && u.type !== GUARD).length >= 5) return fail('Your siege force is at its limit of 5.');
       if (!pay(it.cost)) return fail('Not enough Cailleach Runes.');
-      const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT }[item];
+      const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT, golem: GOLEM }[item];
       this.addUnit(type, p.team, 0, 20);
       this.emit({ e: 'bought', id, item });
       this.emit({ e: 'summon', team: p.team, type, monster: it.monster ? 1 : 0, m: it.monster ? `${TEAM_NAME[p.team]} has summoned a ${it.name}!` : `${TEAM_NAME[p.team]} has built a ${it.name}` }); return null;
@@ -459,7 +461,7 @@ export class Game {
     const s = UNITS[u.type], uz = this.zone(u.x, u.z), ranged = u.type === ARCHER || u.type === GUARD, now = this.time;
     const guard = u.type === GUARD;
     const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && toD(u.team, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
-    if (u.type === GIANT || u.type === RAM || u.type === CATAPULT) return null;
+    if (u.type === GIANT || u.type === RAM || u.type === CATAPULT || u.type === GOLEM) return null;
     // 1. locked on a high-health mob until it falls
     if (u.tgt && u.tgt.kind === 'u' && u.tgt.hp > 0 && MON(u.tgt.type) && dist2(u, u.tgt) < 900) return u.tgt;
     // 2. a player who struck us
@@ -471,7 +473,7 @@ export class Game {
       const d = dist2(u, v); if (d > 1225) continue;
       if (!seeU(v)) continue;
       if (v.type <= ARCHER) anyNear = true;
-      const m = v.type === GIANT || v.type === TROLL;
+      const m = v.type === GIANT || v.type === TROLL || v.type === GOLEM;
       if (m && u.type <= ARCHER && d < 18 * 18 && d < md) { md = d; mon = v; }
       if (d < R * R && d < bd) { bd = d; best = v; }
     }
@@ -500,6 +502,7 @@ export class Game {
     if (u.wind) { u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
     u.think -= DT;
     if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
+    if (u.type === GOLEM && u.cd <= 0 && !(u.struct && u.struct.hp > 0)) { const f = this.crushable(u); if (f) { const q = f.body || f; u.face = Math.atan2(u.x - q.x, u.z - q.z); return this.unitAttack(u, f, s); } }
     let t = u.tgt;
     if (t && (t.hp <= 0 || t.alive === false)) { t = u.tgt = null; u.think = 0; }
     if (t) {
@@ -514,6 +517,13 @@ export class Game {
     } else if (s.speed) { const g = this.goal(u); if (g) this.walk(u, g[0], g[1], s); }
     if (u.face !== undefined) { let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * (s.r > 1 ? 4 : 10)); }
     if (s.speed) u.y = this.unitY(u);
+  }
+  /** The golem never stops for anyone, but when its arms are ready it brings them down on whoever is closest. */
+  crushable(u) {
+    const z = this.zone(u.x, u.z); let best = null, bd = 6.5 ** 2;
+    for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type !== GUARD && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
+    for (const q of this.players.values()) if (q.team !== u.team && q.alive && !(q.invuln > 0) && q.body.y < u.y + 5 && this.zone(q.body.x, q.body.z) === z) { const d = dist2(u, q.body); if (d < bd) { bd = d; best = q; } }
+    return best;
   }
   unitY(u) {
     const d = toD(u.z > 0 ? 0 : 1, u.z);
@@ -534,11 +544,11 @@ export class Game {
   unitAttack(u, t, s) {
     u.cd = s.cd * (0.92 + Math.random() * 0.16); u.st = 1; u.stT = Math.min(0.8, s.cd * 0.7);
     if (u.type === ARCHER || u.type === GUARD) { u.wind = { t: 0.35, v: t }; u.stT = 0.6; }
-    else if (u.type >= GIANT && u.type <= CATAPULT) { const w = { [GIANT]: 1.1, [TROLL]: 1.05, [HOUND]: 0.25, [RAM]: 0.9, [CATAPULT]: 0.5 }[u.type]; u.wind = { t: w, v: t }; u.stT = w + 0.5; }
+    else if (u.type >= GIANT) { const w = { [GOLEM]: 1.65, [GIANT]: 1.1, [TROLL]: 1.05, [HOUND]: 0.25, [RAM]: 0.9, [CATAPULT]: 0.5 }[u.type]; u.wind = { t: w, v: t }; u.stT = w + 0.5; }
     else u.wind = { t: 0.3, v: t };
   }
   unitHit(u, t) {
-    if (u.hp <= 0 || t.hp <= 0 || t.alive === false) return;
+    if (u.hp <= 0 || ((t.hp <= 0 || t.alive === false) && u.type !== GOLEM)) return;
     const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) * u.pow : 1, tp = t.body || t;
     const st = t.kind === 'gate' || t.kind === 'throne' || t.kind === 'cannon';
     const small = u.type <= ARCHER || u.type === GUARD;
@@ -557,6 +567,11 @@ export class Game {
       const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), x = u.x + fx * 2.6, z = u.z + fz * 2.6;
       this.splash(u, x, u.y, z, s.splash, s.dmg, 'troll'); if (st) this.hurt(t, dmg, u);
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'troll' });
+    }
+    if (u.type === GOLEM) {
+      const x = u.x - Math.sin(u.yaw) * 3.2, z = u.z - Math.cos(u.yaw) * 3.2;
+      this.splash(u, x, u.y, z, s.splash, s.dmg, 'golem'); if (st && t.hp > 0) this.hurt(t, dmg, u);
+      return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'golem' });
     }
     if (u.type === GIANT || u.type === RAM) { if (st) { this.hurt(t, dmg, u); this.emit({ e: 'slam', x: r2(u.x * 0.5), y: 1, z: r2(t.z), r: 3, k: u.type === RAM ? 'ram' : 'giant' }); } return; }
     if (!st && d > s.range + s.r + 1.6 + (t.kind === 'u' ? UNITS[t.type].r : 0.4)) return;
@@ -648,6 +663,22 @@ export class Game {
     const o = { id: this.nextId++, c: ev.cur, x, y: terrain(x, z) + 0.9, z, until: this.time + 180 };
     this.pickups.push(o); this.emit({ e: 'pk+', id: o.id, c: o.c, x: r2(x), y: r2(o.y), z: r2(z) });
   }
+  /** Excalibur: foretold at 29:30, rises in its stone at 30:00. Hold the hilt for ten seconds without taking a scratch and it is yours. */
+  stepSword() {
+    const S = this.sword, t = this.time;
+    if (S.st === 0 && t >= SWORD.at - SWORD.warn) { S.st = 1; this.emit({ e: 'sword', st: 1, x: 0 }); }
+    if (S.st === 1 && t >= SWORD.at) { S.st = 2; S.x = SWORD_X[Math.random() < 0.5 ? 0 : 1]; this.rebuildBoxes(); this.emit({ e: 'sword', st: 2, x: S.x }); }
+    if (S.st !== 2) return;
+    for (const p of this.players.values()) {
+      const b = p.body, ok = p.alive && (p.keys & K.USE) && !(p.keys & (K.ATTACK | K.BLOCK | K.HEAVY)) && !(b.stun > 0) && Math.hypot(b.x - S.x, b.z) < SWORD.reach && Math.abs(b.y - terrain(S.x, 0)) < 2;
+      if (!ok) { if (p.pulling) { p.pulling = false; p.pull = 0; this.emit({ e: 'pull', id: p.id, on: 0 }); } continue; }
+      if (!p.pulling) { p.pulling = true; p.pull = 0; const say = t - (p.pullSaid ?? -99) > 12; if (say) p.pullSaid = t; this.emit({ e: 'pull', id: p.id, on: 1, say: say ? 1 : 0 }); }
+      p.pull += DT; if (p.pull < SWORD.pull) continue;
+      for (const q of this.players.values()) if (q.pulling) { q.pulling = false; q.pull = 0; this.emit({ e: 'pull', id: q.id, on: 0 }); }
+      S.st = 3; this.rebuildBoxes(); p.wep = 4; p.slot = 1; p.dirty = p.info = true;
+      this.emit({ e: 'sword', st: 3, x: S.x }); this.emit({ e: 'excalibur', id: p.id, team: p.team, m: `${p.name} has pulled Excalibur from the stone!` }); return;
+    }
+  }
   /** A pearl every 30 s from the start, a rune every 45 s from 10:00, and now and then a surge nobody sees coming. */
   stepGens() {
     const t = this.time;
@@ -673,7 +704,7 @@ export class Game {
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
     if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
-    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepGens(); this.stepBags();
+    this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepGens(); this.stepSword(); this.stepBags();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
     for (const T of this.teams) {
@@ -689,7 +720,7 @@ export class Game {
     const U = this.units, b = Buffer.allocUnsafe(6 + U.length * 14);
     b.writeUInt8(1, 0); b.writeUInt32LE(this.tick, 1); b.writeUInt8(U.length, 5); let o = 6;
     for (const u of U) {
-      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8(u.type | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5), o + 2);
+      b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | (u.team << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5), o + 2);
       b.writeInt16LE(Math.round(u.x * 100), o + 3); b.writeInt16LE(Math.round(u.y * 100), o + 5); b.writeInt16LE(Math.round(u.z * 100), o + 7);
       b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9); b.writeUInt8(Math.max(1, Math.round(u.hp / u.max * 255)), o + 10);
       b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(0, o + 13); o += 14;
@@ -709,6 +740,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), surge: this.gens.map((s) => (s.on ? 1 : 0)) };
+    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), sword: [this.sword.st, this.sword.x], surge: this.gens.map((s) => (s.on ? 1 : 0)) };
   }
 }

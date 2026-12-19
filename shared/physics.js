@@ -130,7 +130,7 @@ export function moveBody(e, dt, ctx) {
 }
 
 // input key bits
-export const K = { JUMP: 1, SPRINT: 2, ATTACK: 4, BLOCK: 8, HEAVY: 16 };
+export const K = { JUMP: 1, SPRINT: 2, ATTACK: 4, BLOCK: 8, HEAVY: 16, USE: 32 };
 export const WALK = 5.6, SPRINT_MUL = 1.45, LEAP_CD = 2.6;
 
 /** One fixed step of player movement; identical on the server and in client prediction. */

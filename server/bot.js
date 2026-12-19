@@ -45,7 +45,7 @@ export function botThink(g, p) {
   let foe = null, fd = a.mode === 'gather' ? 7 : 11;
   const z0 = g.zone(b.x, b.z);
   for (const q of g.players.values()) if (q.team !== p.team && q.alive && q.invuln <= 0 && Math.abs(q.body.y - b.y) < 3 && g.zone(q.body.x, q.body.z) === z0) { const d = D(q.body, b); if (d < fd + 3) { fd = Math.min(fd, d); foe = q; } }
-  if (!foe && a.mode !== 'event') for (const u of g.units) if (u.team !== p.team && u.type !== UNIT.GUARD && Math.abs(u.y - b.y) < 2 && g.zone(u.x, u.z) === z0) { const d = D(u, b) - UNITS[u.type].r; if (d < fd) { fd = d; foe = u; } }
+  if (!foe && a.mode !== 'event' && a.mode !== 'sword') for (const u of g.units) if (u.team !== p.team && u.type !== UNIT.GUARD && Math.abs(u.y - b.y) < 2 && g.zone(u.x, u.z) === z0) { const d = D(u, b) - UNITS[u.type].r; if (d < fd) { fd = d; foe = u; } }
   const low = p.hp < 30 + a.seed * 20;
   if (low && a.mode !== 'gather' && !(foe && fd < 4)) { a.mode = 'gather'; a.until = now + 16; }
   if (p.hp < 85 && p.con.haggis && !(foe && fd < 4)) { inp.s = 7; inp.k |= (g.tick & 8) ? K.ATTACK : 0; return inp; }
@@ -85,6 +85,7 @@ export function botThink(g, p) {
     if ((a.stuck || 0) > now) { inp.mx += a.side * 1.4; inp.mz = Math.max(inp.mz * 0.3, 0.2); inp.k |= K.JUMP; }
     if (b.y < -0.9) inp.k |= K.JUMP;
   } else a.px = undefined;
+  if (a.mode === 'sword' && !foe && Math.hypot(b.x - g.sword.x, b.z) < 2.6) { inp.mx = inp.mz = 0; inp.k = K.USE; }
   inp.ay = inp.yaw; inp.ap = inp.pitch;
   return inp;
 }
@@ -97,9 +98,13 @@ function decide(g, p, a, my, en, home) {
   if (a.mode === 'gather' && now > a.until + (p.hp < 60 ? 14 : 0)) a.mode = 'push';
   if (evs.length && !(now > 720 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 75; if (Math.random() < (now > 1200 ? 0.3 : 0.6)) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
   if (a.mode === 'event' && !g.gens[a.ev.side].on && !lying(a.ev.side)) { a.mode = 'gather'; a.until = now + 25; }
+  const sw = g.sword; // the stone is worth leaving the line for, but not for everybody
+  if (sw.st === 2 && a.mode !== 'sword' && p.alive && p.wep !== 4 && p.hp > 90 && now > (a.swSkip || 0)) { a.swSkip = now + 35; if (Math.random() < 0.55) a.mode = 'sword'; }
+  if (a.mode === 'sword' && (sw.st !== 2 || p.hp < 45)) { a.mode = 'gather'; a.until = now + 15; a.swSkip = now + 35; }
   if (!p.alive) { a.mode = 'gather'; a.until = now + 12 + a.seed * 10; }
   const poor = p.pick ? p.fe < 60 && p.wep === 0 : p.fe < 75;
   if (a.mode === 'push' && home && poor && now > 60 && a.life !== p.d && Math.random() < 0.08) { a.life = p.d; a.mode = 'gather'; a.until = now + 15; }
+  if (a.mode === 'sword') { a.goal = { x: sw.x - Math.sign(sw.x) * 1.7, z: 0, stop: 0.6 }; return; }
   if (defend && a.mode !== 'event' && a.seed < (now > 900 ? 0.3 : 0.6) && !(en.gates[0].hp <= 0 && my.gates[0].hp > 0)) {
     const z = toZ(p.team, g.teams[p.team].gates[0].hp > 0 ? -6 : 25); a.goal = { x: 0, z, stop: 3 };
     if (a.mode === 'push') return;
@@ -146,7 +151,6 @@ function shop(g, p, a, my, en) {
   const can = (c) => Object.entries(c).every(([k, v]) => p[k] >= v);
   const tryBuy = (id, cost) => { if (can(cost)) { g.buy(p.id, id); return true; } return false; };
   if (!hasHuman(g, p)) {
-    if (p.ru >= 36 && p.wep !== 4) return tryBuy('excalibur', { ru: 36 });
     if (p.ru >= (a.save || 5)) { const opts = Object.keys(SIEGE).map((k) => [k, SIEGE[k].cost.ru]).filter((o) => o[1] <= p.ru).sort((x, y) => y[1] - x[1]), o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
     const ks = blessings(my, p.pe), k = ks[Math.floor(Math.random() * ks.length)]; if (k && tryBuy(k, { pe: TEAMUP[k].cost[my.up[k]] })) return;
   }

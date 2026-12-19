@@ -28,7 +28,7 @@ npm start        # http://localhost:3000
 | Left click / F | Attack or use item / heavy strike |
 | Right click | Shield. Raise it just before a blow lands to parry and stun. With Excalibur, leap |
 | 1 to 7, wheel | Blade, ranged, pickaxe, powder keg, barricade, ladder, haggis. Drag them into your own order in the pause menu (Esc) |
-| E | Trade with your merchant, or open the clan chest |
+| E | Trade with your merchant, open the clan chest, or (hold) pull Excalibur |
 | Tab, Enter, Esc | Scoreboard, chat (start with `/` for team only), menu |
 
 ## Rules
@@ -41,7 +41,8 @@ npm start        # http://localhost:3000
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
 - **The clan chest** beside the merchant's stall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
 - **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings, minion upgrades and forge upgrades.
-- **Cailleach Runes** rise on the east isle from 10:00, one every 45 seconds. A countdown floats over each isle while you stand on it. They buy rams, catapults, monsters and Excalibur.
+- **Cailleach Runes** rise on the east isle from 10:00, one every 45 seconds. A countdown floats over each isle while you stand on it. They buy rams, catapults and monsters, up to the 36-rune Cairn Golem.
+- **Excalibur** rises in its stone at 30:00, at one of two spots on the cross road; everyone is warned at 29:30. Hold E at the stone for 10 seconds without being hurt to pull it.
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
 - **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
