@@ -66,7 +66,7 @@ export const SIEGE = {
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'The green fairy hound. Swift hunter that tears into minions and players.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
-  golem: { name: 'Basalt Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it.' },
+  golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it.' },
 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8 };
 export const UNITS = [
