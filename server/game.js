@@ -417,7 +417,7 @@ export class Game {
     if (d < 44.8 - r * 0.3) {
       if (ax > 26.4) return true;
       for (const [sx, sd] of STAIRS) if ((lx - sx) ** 2 + (d - sd) ** 2 < 23) return true;
-      if (lx > 11.4 && lx < 17.6 && d > 23.4 && d < 30) return true;
+      if (lx > 11.4 && lx < 17.6 && d > 28.4 && d < 35) return true;
       if (lx < -11.9 && lx > -15.1 && d > 40.8) return true;
       if (lx < -12.6 && lx > -20 && d > 28.4 && d < 33) return true;
       return (lx - 13) ** 2 + (d - 10.5) ** 2 < 4;

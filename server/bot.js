@@ -8,7 +8,11 @@ const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Next point on the way from p to (x,z), through gates and bridges. */
 function route(g, p, x, z) {
   const b = p.body, here = region(b.x, b.z), there = region(x, z);
-  if (here === there && here !== 'm') return [x, z];
+  if (here === there && here !== 'm') {
+    // between the throne room and the courtyard the only way is the door in the middle
+    if (here[0] === 'c') { const t = +here[1], d = toD(t, b.z), to = toD(t, z); if (d > 44 && to < 44) return d > 50.5 && Math.abs(b.x) > 2.4 ? [0, toZ(t, 51.5)] : [0, toZ(t, 41)]; if (d < 49 && to > 49 && Math.abs(b.x) > 2.4) return [0, toZ(t, Math.min(d, 41))]; }
+    return [x, z];
+  }
   const out = (t) => { // leave castle t
     const d = toD(t, b.z);
     if (d > 43.5 && Math.abs(b.x) < 14) return Math.abs(b.x) > 2.4 && d > 50.5 ? [0, toZ(t, 51.5)] : [0, toZ(t, 41)];
@@ -117,7 +121,7 @@ function decide(g, p, a, my, en, home) {
     if (banking(g, p, a, my)) return;
     // alternate between forge and stall
     a.flip = (a.flip || 0) + 1; const atShop = a.flip % 34 > 27;
-    a.goal = atShop ? { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 21.5), stop: 1 } : { x: P.forge.x + TEAM_SIGN[p.team], z: toZ(p.team, 26.6), stop: 1 };
+    a.goal = atShop ? { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 26.5), stop: 1 } : { x: P.forge.x + TEAM_SIGN[p.team], z: toZ(p.team, 26.6), stop: 1 };
   } else {
     const front = g.units.filter((u) => u.team === p.team && u.type <= 1).reduce((m, u) => Math.max(m, toD(et, u.z) * 1), -200);
     const g0 = en.gates[0], g1 = en.gates[1];
@@ -138,7 +142,7 @@ const blessings = (my, pe) => ['pillar', 'armor', 'damage', 'hearth', 'forge', '
 const hasHuman = (g, p) => [...g.players.values()].some((q) => q.team === p.team && !q.bot);
 /** Pearls and runes go to the clan chest. With people on the team it is theirs to spend; a clan of bots takes them out again once something can be bought. */
 function banking(g, p, a, my) {
-  if ((a.carry || 0) > g.time) { a.goal = { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 21.5), stop: 1 }; return true; }
+  if ((a.carry || 0) > g.time) { a.goal = { x: 12.5 * TEAM_SIGN[p.team], z: toZ(p.team, 26.5), stop: 1 }; return true; }
   const pe = p.pe + my.chest.pe, ru = p.ru + my.chest.ru, rich = !hasHuman(g, p) && (blessings(my, pe).length || ru >= (a.save || 5));
   if (!p.pe && !p.ru && !rich) return false;
   if (!g.nearChest(p)) { const c = points[p.team].chest; a.goal = { x: c.x, z: c.z, stop: 2 }; return true; }
