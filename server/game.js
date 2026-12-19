@@ -1,6 +1,6 @@
 import { SWORD_X, swordBox, CANNON, G, TEAM_SIGN, toZ, toD, terrain, points, zoneOf, WALL_Y, ISLE_X, STAIRS, midStatics } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, SWORD } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, SWORD, WINTER } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -206,10 +206,10 @@ export class Game {
     if (structure) { this.hurt(structure[0], structure[1], p, { melee: 1, pick }); hits++; }
     this.emit({ e: 'swing', id: p.id, hit: hits, s: structure ? 1 : 0 });
   }
-  /** Cailleach's Winter: after 12 minutes the old stones grow brittle, so sieges always end. */
+  /** Cailleach's Winter: from the 25th minute the old stones grow brittle, so sieges always end. */
   /** Frozen powder: how many times longer cannons take to reload, ever slower as winter deepens. */
-  get slowPowder() { const m = Math.max(0, this.time / 60 - 12); return 1 + 0.08 * m + 0.01 * m * m; }
-  get frost() { const m = Math.max(0, this.time / 60 - 12); return 1 + 0.3 * m + 0.035 * m * m; }
+  get slowPowder() { const m = Math.max(0, this.time / 60 - WINTER); return 1 + 0.08 * m + 0.01 * m * m; }
+  get frost() { const m = Math.max(0, this.time / 60 - WINTER); return 1 + 0.3 * m + 0.035 * m * m; }
   boxDist(p, b) { const x = clamp(p.body.x, b.x0, b.x1), z = clamp(p.body.z, b.z0, b.z1); return Math.hypot(p.body.x - x, p.body.z - z); }
   facing(p, min, b) { const x = clamp(p.body.x, b.x0, b.x1) - p.body.x, z = clamp(p.body.z, b.z0, b.z1) - p.body.z, l = Math.hypot(x, z) || 1; return (x * -Math.sin(p.yaw) + z * -Math.cos(p.yaw)) / l > min; }
   splash(src, x, y, z, r, dmg, k, structDmg = 0, skip = null) {
@@ -711,7 +711,7 @@ export class Game {
     for (const p of this.players.values()) this.stepP(p);
     if (this.time < 0) return;
     if (this.time >= this.nextWave) { this.nextWave += WAVE_EVERY; this.wave(); }
-    if (!this.winter && this.time > 720) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
+    if (!this.winter && this.time > WINTER * 60) { this.winter = true; this.emit({ e: 'winter', m: "The Cailleach's winter sets in. Gates and thrones grow more brittle every minute." }); }
     for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
     this.separate(); this.stepCannons(); this.stepProj(); this.stepLobs(); this.stepGens(); this.stepSword(); this.stepBags();
     for (const u of this.units) if (u.dead && u.type === GUARD) this.teams[u.team].guardRespawn.push({ k: u.post, t: this.time + 40 });

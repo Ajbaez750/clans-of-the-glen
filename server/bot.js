@@ -1,7 +1,7 @@
 // Computer-controlled players. They use exactly the same inputs a human sends.
 import { points, toZ, toD, ISLE_X, TEAM_SIGN } from '../shared/map.js';
 import { K } from '../shared/physics.js';
-import { GENS, SIEGE, UNITS, TEAMUP, UNIT } from '../shared/items.js';
+import { WINTER, GENS, SIEGE, UNITS, TEAMUP, UNIT } from '../shared/items.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -96,7 +96,7 @@ function decide(g, p, a, my, en, home) {
   const defend = en.gates[1].hp > 0 && g.units.filter((u) => u.team === et && toD(p.team, u.z) > -12 && u.type !== UNIT.GUARD).length > 5 || en.gates[1].hp > 0 && [...g.players.values()].some((q) => q.team === et && q.alive && toD(p.team, q.body.z) > -8);
   const lying = (s) => g.pickups.filter((k) => (k.x > 0) === !!s).length, evs = GENS.filter((e, i) => g.gens[i].on || lying(e.side) >= 3);
   if (a.mode === 'gather' && now > a.until + (p.hp < 60 ? 14 : 0)) a.mode = 'push';
-  if (evs.length && !(now > 720 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 75; if (Math.random() < (now > 1200 ? 0.3 : 0.6)) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
+  if (evs.length && !(now > WINTER * 60 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 75; if (Math.random() < (now > 1500 ? 0.3 : 0.6)) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
   if (a.mode === 'event' && !g.gens[a.ev.side].on && !lying(a.ev.side)) { a.mode = 'gather'; a.until = now + 25; }
   const sw = g.sword; // the stone is worth leaving the line for, but not for everybody
   if (sw.st === 2 && a.mode !== 'sword' && p.alive && p.wep !== 4 && p.hp > 90 && now > (a.swSkip || 0)) { a.swSkip = now + 35; if (Math.random() < 0.55) a.mode = 'sword'; }
@@ -105,7 +105,7 @@ function decide(g, p, a, my, en, home) {
   const poor = p.pick ? p.fe < 60 && p.wep === 0 : p.fe < 75;
   if (a.mode === 'push' && home && poor && now > 60 && a.life !== p.d && Math.random() < 0.08) { a.life = p.d; a.mode = 'gather'; a.until = now + 15; }
   if (a.mode === 'sword') { a.goal = { x: sw.x - Math.sign(sw.x) * 1.7, z: 0, stop: 0.6 }; return; }
-  if (defend && a.mode !== 'event' && a.seed < (now > 900 ? 0.3 : 0.6) && !(en.gates[0].hp <= 0 && my.gates[0].hp > 0)) {
+  if (defend && a.mode !== 'event' && a.seed < (now > 1500 ? 0.3 : 0.6) && !(en.gates[0].hp <= 0 && my.gates[0].hp > 0)) {
     const z = toZ(p.team, g.teams[p.team].gates[0].hp > 0 ? -6 : 25); a.goal = { x: 0, z, stop: 3 };
     if (a.mode === 'push') return;
   }

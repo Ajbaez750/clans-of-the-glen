@@ -82,6 +82,8 @@ export const UNITS = [
 ];
 /** Excalibur: when its stone rises (seconds), how long before that everyone is warned, and how long the sword takes to pull. */
 export const SWORD = { at: 1800, warn: 30, pull: 10, reach: 2.9 };
+/** Minute at which winter sets in and sieges start getting easier, so every war ends. */
+export const WINTER = 25;
 export const PLAYER_HP = 150;
 /** Warriors and archers barely scratch players, however upgraded they are. */
 export const MINION_VS_PLAYER = 1.5;

@@ -46,7 +46,7 @@ npm start        # http://localhost:3000
 - Each isle **surges** at random: ten at once, announced only as it starts.
 - Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
 - **Death** costs you all your gear and supplies except the pickaxe. A player who lands the killing blow takes your iron, gold, pearls and runes; if a minion, monster or cannon killed you, they drop in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
-- **Winter** sets in at 12:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
+- **Winter** sets in at 25:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 
 ## Where things live
 
