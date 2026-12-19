@@ -43,7 +43,7 @@ npm start        # http://localhost:3000
 - **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings.
 - **Cailleach Runes** rise on the east isle from 10:00, one every 30 seconds. They buy rams, catapults, monsters and Excalibur.
 - Each isle **surges** at random: ten at once, announced only as it starts.
-- Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe.
+- Players carry pearls and runes themselves. A killer takes them; killed by anything else, you drop them. The clan chest keeps them safe, and the merchant can spend straight from it.
 - **Death** costs everything you carry except the pickaxe. If a player lands the killing blow they take it all; what they cannot use, or all of it if a minion, monster or cannon killed you, drops in a bag anyone can pick up for 90 seconds. You return to the courtyard with 3 seconds of protection.
 - **Winter** sets in at 12:00. Gates and thrones grow more brittle and cannons reload more slowly, so sieges always end.
 

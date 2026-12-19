@@ -350,9 +350,10 @@ export class Game {
     const T = this.teams[p.team], m = points[p.team].shop, fail = (w) => { this.emit({ e: 'toast', to: id, m: w, bad: 1 }); return w; };
     if (!p.alive || this.over) return fail('You cannot buy right now.');
     if ((p.body.x - m.x) ** 2 + (p.body.z - m.z) ** 2 > 49 || p.body.y > 3) return fail('Stand near your merchant to trade.');
+    // the clan chest is good at the merchant too; what you carry goes first, since that is what a death would cost you
     const pay = (cost) => {
-      for (const c in cost) if (p[c] < cost[c]) return false;
-      for (const c in cost) p[c] -= cost[c];
+      for (const c in cost) if (p[c] + T.chest[c] < cost[c]) return false;
+      for (const c in cost) { const own = Math.min(p[c], cost[c]); p[c] -= own; if (cost[c] > own) { T.chest[c] -= cost[c] - own; T.dirty = true; } }
       p.dirty = true; return true;
     };
     const gear = [['wep', WEAPONS], ['sh', SHIELDS], ['arm', ARMORS], ['rng', RANGED], ['pick', PICKS]];
