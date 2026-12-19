@@ -194,11 +194,17 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); ui.score(true, S); return; } if (e.code === 'Space' && !ui.open) e.preventDefault(); if (e.repeat) return;
   if (e.code === 'Enter' && !ui.open) { e.preventDefault(); keys.clear(); ci.hidden = false; ci.focus(); document.exitPointerLock?.(); return; }
   if (e.code === 'Escape') { if (ui.open && ui.open !== 'end') { ui.close(); lock(); } else if (!ui.open) ui.settings(true); return; }
-  if (e.code === 'KeyE') { if (ui.open === 'shop' || ui.open === 'chest') { ui.close(); lock(); } else if (nearChest(S.myTeam) && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.chest(); net.send({ t: 'chest', open: 1 }); } else if (nearChest(1 - S.myTeam) && !ui.open) ui.toast('Locked. Only the other clan can open this chest.'); else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
+  if (e.code === 'KeyE') { if (ui.open === 'shop' || ui.open === 'chest') { ui.close(); lock(); } else if (atChest() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.chest(); net.send({ t: 'chest', open: 1 }); } else if (nearChest(1 - S.myTeam) && !ui.open) ui.toast('Locked. Only the other clan can open this chest.'); else if (nearShop() && !ui.open) { document.exitPointerLock?.(); mb = 0; keys.clear(); ui.shop(); } else if (!ui.open) ui.toast('Your merchant is in the courtyard, to the side of the main path.'); return; }
   if (e.code === 'KeyF') heavy = true; if (/^Digit[1-7]$/.test(e.code)) pick(+e.code[5]); keys.add(e.code);
 });
 addEventListener('keyup', (e) => { if (e.code === 'Tab') ui?.score(false); keys.delete(e.code); });
 const nearChest = (t) => { const c = points[t].chest; return Math.hypot(S.body.x - c.x, S.body.z - c.z) < 3.3 && S.body.y < 2.5; };
+// the stall and the chest stand side by side: within reach of both, E goes to the one you are looking at
+const atChest = () => {
+  if (!nearChest(S.myTeam)) return false; if (!nearShop()) return true;
+  const c = C[S.myTeam].chest.pos, m = points[S.myTeam].merchant, look = (x, z) => { const dx = x - S.body.x, dz = z - S.body.z; return (dx * -Math.sin(S.yaw) + dz * -Math.cos(S.yaw)) / (Math.hypot(dx, dz) || 1); };
+  return look(c[0], c[2]) > look(m.x, m.z);
+};
 const nearShop = () => { const m = points[S.myTeam].shop; return Math.hypot(S.body.x - m.x, S.body.z - m.z) < 6.4 && S.body.y < 3; };
 // Esc releases the pointer without a keydown in most browsers, so open the menu from the lock change as well
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.on && !S.over && !ui.open && $('chatin').hidden && document.hasFocus()) setTimeout(() => { if (!document.pointerLockElement && !ui.open && S.on && !S.over && $('chatin').hidden) ui.settings(true); }, 60); });
@@ -292,7 +298,7 @@ function game(n, dt) {
     cam.position.set(cx - fx1 * cp * camD, hy + 0.12 - sp * camD, cz - fz1 * cp * camD); const q = S.shake * S.shake * 0.35; cam.position.x += (Math.random() - 0.5) * q; cam.position.y += (Math.random() - 0.5) * q; cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); if (me) me.hero.g.visible = camD > 1.35; tgt.set(px + fx1 * 16, 0, pz + fz1 * 16); const ff = 68 + (b.sprinting ? 5 : 0) + (b.leaping ? 10 : 0) - (S.slot === 2 && mb & 2 ? 22 : 0); cam.fov += (ff - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix();
   }
   cam.updateMatrixWorld(); setEar(px, py, pz); overlay(n, dt); if (frameN % 3 === 0) minimap();
-  S.prompt = me && me.alive ? (nearChest(S.myTeam) && !ui.open ? '<kbd>E</kbd> Open the clan chest' : nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
+  S.prompt = me && me.alive ? (atChest() && !ui.open ? '<kbd>E</kbd> Open the clan chest' : nearShop() && !ui.open ? '<kbd>E</kbd> Trade with the merchant' : S.slot === 6 ? 'Raise the ladder at the foot of the enemy front wall' : '') : '';
   if (me) { if (b.climb) S.prompt = ''; if (me.alive && !locked() && !ui.open && $('chatin').hidden) S.prompt = 'Click to take control'; if (frameN % 2 === 0 || !S.me) { S.me = { hp: me.hp, alive: !!me.alive, resp: me.resp, stam: b.stam, tired: b.tired }; ui.hud({ alarm: S.alarm.map((q) => q > now()), myTeam: S.myTeam, me: S.me, inv: S.inv, team: S.team, g: S.g, max: S.max, time: S.time, slot: S.slot, cd: clamp(S.cd / S.cdMax, 0, 1), hurt: S.hurt, killer: S.killer, prompt: S.prompt }); } }
 }
 

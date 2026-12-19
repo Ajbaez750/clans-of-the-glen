@@ -39,7 +39,7 @@ npm start        # http://localhost:3000
 - **Ladders** go on the enemy's front wall. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it.
-- **The clan chest** by the back wall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
+- **The clan chest** beside the merchant's stall stores all four currencies for the whole clan. What is inside is safe when you die. Enemies cannot open it.
 - **Kelpie Pearls** rise on the west isle, one every 30 seconds. They buy team blessings.
 - **Cailleach Runes** rise on the east isle from 10:00, one every 30 seconds. They buy rams, catapults, monsters and Excalibur.
 - Each isle **surges** at random: ten at once, announced only as it starts.
