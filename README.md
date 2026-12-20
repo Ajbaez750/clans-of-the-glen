@@ -6,7 +6,7 @@
 | --- | --- |
 | **Versus** | One to four players per clan. Teams may be uneven. Add bots if you like. The host can start once both sides have someone. |
 | **Free for All** | Four rival castles. Bots take empty castles when the host starts. |
-| **Versus Playtest** | Two teams of four. Bots fill open places at the start. |
+| **Versus Playtest** | One to four per clan, with free units. Add one bot at a time or select **Fill with bots**. Starting keeps the teams you chose. |
 | **FFA Playtest** | Four rival castles with bots in any empty places. |
 
 Both playtests include the merchant's **Free units** tab. Press **E** at your merchant to try the units from that map. In FFA Playtest, choose a rival for each marching unit. The Iron Giant is exclusive to the four-castle map. The regular shop and bots still use normal prices. All monsters and siege engines share the limit of five per clan.
