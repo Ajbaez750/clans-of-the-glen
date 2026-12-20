@@ -183,13 +183,19 @@ export class Crowd {
   /** teams: the palette entries of the clans that will fight (see TEAM) */
   constructor(scene, teams = [0, 1]) {
     this.first = teams[0]; this.golems = new Golems(scene, teams.length * 5); this.b = {}; const mk = (k, geos, cap, w, m) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w, m))), ffa = teams[0] > 1;
+    // Each clan can field five engines. Each wheel needs its own animated instance.
+    const siege = (key, [frame, arm, wheel], wheels) => {
+      this.b[key] = [frame, arm, wheel].map((geo, i) => new Batch(scene, geo, i === 2 ? 5 * wheels : 5, 1.2));
+    };
     // Playtests can fill a clan with one troop kind, plus the next wave and six guards.
     const troops = ffa ? 52 : 68, archers = 58;
     for (const t of teams) {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), troops); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), archers); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], archers);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
-      mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); if (ffa) { mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4); } mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
+      mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); if (ffa) { mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4); }
+      siege('ram' + t, ramParts(t), 6);
+      siege('cat' + t, catParts(t), 4);
     }
   }
   /** u: {type, team, x,y,z,yaw, spd, ph, at, st, id, die(0..1), climb} */

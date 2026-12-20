@@ -152,7 +152,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 52 shared rules and 27 Free for All rules
+npm test                     # 53 shared rules and 27 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```

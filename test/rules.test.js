@@ -1,6 +1,8 @@
 // Checks the game rules against the real simulation. Run with: npm test
 import assert from 'node:assert/strict';
 import { FreeForAll } from '../server/ffa.js';
+import { Scene } from 'three';
+import { Crowd } from '../client/src/chars.js';
 import { Game, DT } from '../server/game.js';
 import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
 import { MODES, modeId, teamCapacity, canStart } from '../shared/modes.js';
@@ -114,6 +116,26 @@ t('minion health and hits stay constant across waves, breaches and winter in eve
           g.unitHit(u, target);
           if (type === UNIT.ARCHER) g.hurt(target, g.lobs.pop().dmg, u);
           assert.ok(Math.abs(before - target.hp - damage * scale) < 1e-6);
+        }
+      }
+    }
+  }
+});
+t('every deployed ram has six wheels and every catapult has four on both maps', () => {
+  for (const teams of [[0, 1], [2, 3, 4, 5]]) {
+    const crowd = new Crowd(new Scene(), teams);
+    for (let rams = 0; rams <= 5; rams++) {
+      for (const team of teams.keys()) for (let i = 0; i < 5; i++) {
+        crowd.draw({ team, type: i < rams ? UNIT.RAM : UNIT.CATAPULT, id: i, x: i * 10, y: 0, z: 0, yaw: 0, ph: i }, 1);
+      }
+      crowd.flush();
+      for (const t of teams) for (const [key, first, count, wheels] of [['ram', 0, rams, 6], ['cat', rams, 5 - rams, 4]]) {
+        const batch = crowd.b[key + t][2];
+        assert.equal(batch.a.count, count * wheels);
+        assert.equal(batch.o.count, batch.a.count);
+        for (let j = 0; j < batch.a.count; j++) {
+          const x = batch.a.instanceMatrix.array[j * 16 + 12];
+          assert.equal(Math.round(x / 10) + 0, first + Math.floor(j / wheels));
         }
       }
     }
