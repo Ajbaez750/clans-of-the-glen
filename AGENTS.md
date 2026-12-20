@@ -25,7 +25,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 ## 3. Rules, all modes
 
 - **Matchmaking** separates the four choices. Codes join a specific room. A room keeps its mode through reconnects and rematches.
-- **Versus** allows one to four players on each side, including bots. Teams may be uneven. The larger team's size sets both clans' gate and throne health, forge rates and first wave. The host chooses whether to add bots. **Versus Playtest** always fills both teams to four at the start.
+- **Versus** and **Versus Playtest** allow one to four players on each side, including bots. Teams may be uneven. The larger team's size sets both clans' gate and throne health, forge rates and first wave. Both start with the exact lobby teams. Only the host can add bots using **Add bot** or **Fill with bots**.
 - **Playtests** give human players a Free units tab at the merchant. The server checks `Game.playtest` before accepting orders from `VERSUS_TEST_UNITS` or `FFA_TEST_UNITS`. Versus has nine types and FFA adds the Iron Giant. Bots and the normal shop still pay. Free orders share the five-unit siege limit and three tower levels. Extra troop orders stop at 40 marching troops per clan.
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
