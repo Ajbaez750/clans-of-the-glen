@@ -140,9 +140,9 @@ class Figure {
   }
 }
 export class Golems {
-  constructor(scene) { this.scene = scene; this.list = []; this.n = 0; if (geoC) this.list.push(new Figure(scene)); }
+  constructor(scene, cap = 10) { this.scene = scene; this.cap = cap; this.list = []; this.n = 0; if (geoC) this.list.push(new Figure(scene)); }
   draw(root, s, ball = 0, ang = 0) {
-    if (!geoC || this.n >= 10) return; const f = (this.list[this.n] ||= new Figure(this.scene)); this.n++; poseGolem(s, 0, f.B); if (ball > 0) curl(f.B, ball, ang); for (let i = 0; i < f.B.length; i++) f.uB[i].multiplyMatrices(root, f.B[i]);
+    if (!geoC || this.n >= this.cap) return; const f = (this.list[this.n] ||= new Figure(this.scene)); this.n++; poseGolem(s, 0, f.B); if (ball > 0) curl(f.B, ball, ang); for (let i = 0; i < f.B.length; i++) f.uB[i].multiplyMatrices(root, f.B[i]);
     t1.copy(CORE); t1.y += Math.sin(ball * Math.PI) * 0.5; t1.applyMatrix4(root); f.uK.value.set(t1.x, t1.y, t1.z, ease(clamp01((ball - 0.45) / 0.55)));
     f.uL.value.copy(KEY).transformDirection(root).multiplyScalar(0.75).add(sun).normalize(); // half the painter's light, half the glen's sun
   }

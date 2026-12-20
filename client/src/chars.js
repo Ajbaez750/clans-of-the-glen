@@ -182,10 +182,12 @@ const hand = new M4(), off = new M4(), pose = newPose(), mats = ident(), root = 
 export class Crowd {
   /** teams: the palette entries of the clans that will fight (see TEAM) */
   constructor(scene, teams = [0, 1]) {
-    this.first = teams[0]; this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w, m) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w, m))), ffa = teams[0] > 1;
+    this.first = teams[0]; this.golems = new Golems(scene, teams.length * 5); this.b = {}; const mk = (k, geos, cap, w, m) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w, m))), ffa = teams[0] > 1;
+    // Free FFA orders can fill a clan with one troop kind. Allow for 40 troops, the next wave of 12 and six guards.
+    const troops = 40 + 12, archers = troops + 6;
     for (const t of teams) {
-      Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), 30); }
-      Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], 40);
+      Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), ffa ? troops : 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), ffa ? archers : 30); }
+      Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], ffa ? archers : 40);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
       mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); if (ffa) { mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4); } mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
     }

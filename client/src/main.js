@@ -6,7 +6,7 @@ import { buildCastles } from './castle.js';
 import { Crowd, Hero, merchant, itemGeo, humanParts, siegeGeo } from './chars.js';
 import { uTime, TEAM, pal, toon, outlineMat, inked, Geo } from './toon.js';
 import { FX } from './fx.js';
-import { Net } from './net.js';
+import { Net, readUnit } from './net.js';
 import { clock, UI, load, save } from './ui.js';
 import { initAudio, play, setVolume, setEar } from './audio.js';
 import { stepPlayer, newBody, solidAt, K } from '../../shared/physics.js';
@@ -108,10 +108,15 @@ const viewTick = () => now() * 30 + S.off - 4;
 function unitMsg(d) {
   if (!S.on) return; const tick = d.getUint32(1, true), n = d.getUint8(5); sync(tick); let o = 6; const seen = new Set();
   for (let i = 0; i < n; i++, o += 14) {
-    const id = d.getUint16(o, true), f = d.getUint8(o + 2); seen.add(id); let u = S.units.get(id); const x = d.getInt16(o + 3, true) / 100, y = d.getInt16(o + 5, true) / 100, z = d.getInt16(o + 7, true) / 100, yaw = d.getUint8(o + 9) / 255 * Math.PI * 2, hp = d.getUint8(o + 10) / 255, max = d.getUint16(o + 11, true);
-    if (!u) { const type = (f & 7) | ((f >> 6) & 1) << 3, team = (f >> 3) & 1 | d.getUint8(o + 13) << 1; if (FFA && type === 4 && team !== S.myTeam && !S.out) continue; // a rival's hound: nothing to see here
+    const { id, type, team, x, y, z, yaw, hp, max, roll, st } = readUnit(d, o);
+    if (FFA && type === 4 && team !== S.myTeam && !S.out) continue; // a rival's hound: nothing to see here
+    seen.add(id); let u = S.units.get(id);
+    if (!u) {
       u = { id, type, team, h: [], x, y, z, yaw, spd: 0, ph: id * 1.7, at: 1, st: 0, born: 0, hurt: 0 }; S.units.set(id, u); if (big3(u.type)) fx.puff(x, y + 1, z, u.type === 8 ? 34 : 16, u.type === 3 ? 0x8fa86a : 0xd8cbb0, u.type === 8 ? 2.2 : 1.1, u.type === 8 ? 8 : 4); }
-    u.h.push({ k: tick, x, y, z, yaw }); if (u.h.length > 8) u.h.shift(); if (hp < u.hp - 0.001) { u.hurt = 2.5; } u.hp = hp; u.max = max; u.roll = f >> 7; if (u.roll && !u.was) play('wood', [x, y, z], 0.9); u.was = u.roll; const st = (f >> 4) & 1; if (st && !u.st) u.at = 0; u.st = st;
+    u.h.push({ k: tick, x, y, z, yaw }); if (u.h.length > 8) u.h.shift();
+    if (hp < u.hp) u.hurt = 2.5;
+    if (hp !== u.hp || max !== u.max) u.hpText = big3(type) ? `${hp} / ${max}` : String(hp);
+    u.hp = hp; u.max = max; u.roll = roll; if (u.roll && !u.was) play('wood', [x, y, z], 0.9); u.was = u.roll; if (st && !u.st) u.at = 0; u.st = st;
   }
   for (const [id, u] of S.units) if (!seen.has(id)) { if (!u.gone) S.units.delete(id); }
 }
@@ -368,9 +373,50 @@ function marker(m, n) {
   ox.save(); ox.translate(x, y); ox.rotate(a === null ? Math.PI / 2 : a); ox.beginPath(); ox.moveTo(16, 0); ox.lineTo(-9, -13); ox.lineTo(-3, 0); ox.lineTo(-9, 13); ox.closePath(); ox.fillStyle = m.c; ox.fill(); ox.lineWidth = 3; ox.lineJoin = 'round'; ox.strokeStyle = '#1b1724'; ox.stroke(); ox.restore();
   text(m.label, x, y - 34, '700 18px Alegreya', m.c, 5); text(`${Math.round(far)} m`, x, y - 18, '700 14px Alegreya', '#fff', 4);
 }
+const unitNames = ['', '', 'Fomorian Giant', 'Glen Troll', 'Cù-Sìth', 'Battering Ram', 'Catapult', '', 'Glen Golem', 'Iron Giant'];
+function unitBars(b) {
+  const labels = [], placed = [];
+  let scoreboard;
+  for (const u of S.units.values()) {
+    const big = big3(u.type), d = Math.hypot(u.x - b.x, u.z - b.z);
+    if (d >= (big ? 90 : u.hurt > 0 ? 38 : 32)) continue;
+    const height = UNITS[u.type].h * (u.type === 2 || u.type >= 8 ? 1.2 : u.type === 3 ? 1.15 : 1);
+    const head = u.type === 8 ? lerp(height, 2 * BALL_R, u.ball) : height;
+    let p = scr(u.x, u.y + head + 0.25, u.z);
+    // When standing next to a giant, its head can be above the screen.
+    if (!p && big && v.y > 1) {
+      p = scr(u.x, u.y, u.z);
+      if (p) p[1] = 0;
+    }
+    if (!p || p[0] < 0 || p[0] > VW || p[1] > VH) continue;
+    const w = big ? 104 : 24, h = big ? 15 : 12, gap = big ? 21 : 5;
+    const x = clamp(Math.round(p[0]), w / 2 + 3, VW - w / 2 - 3);
+    let y = Math.max(gap, Math.round(p[1]) - h);
+    if (y < 170) {
+      scoreboard ??= $('top').getBoundingClientRect();
+      if (x + w / 2 > scoreboard.left && x - w / 2 < scoreboard.right) y = Math.max(y, scoreboard.bottom + gap);
+    }
+    labels.push({ u, big, w, h, gap, x, y });
+  }
+  // Fill gaps from the bottom up so a row of troops doesn't turn into a staircase.
+  labels.sort((a, b) => b.y - a.y);
+  for (const a of labels) {
+    const { u, big, w, h, x } = a;
+    for (const prev of placed) {
+      if (prev.y + prev.h <= a.y - a.gap) break;
+      if (Math.abs(x - prev.x) < (w + prev.w) / 2 + 5) a.y = Math.min(a.y, prev.y - prev.gap - h);
+    }
+    let i = placed.length;
+    while (i && placed[i - 1].y + placed[i - 1].h < a.y + h) i--;
+    placed.splice(i, 0, a);
+    bar(x, a.y, w, h, u.hp / u.max, css(u.team));
+    text(u.hpText, x, a.y + h / 2 + 4, big ? '700 14px Alegreya' : '700 12px Alegreya', '#fff', 3);
+    if (big) text(unitNames[u.type], x, a.y - 6, '700 14px Alegreya', '#fff');
+  }
+}
 function overlay(n, dt) {
   ox.clearRect(0, 0, VW, VH); if (S.over) return; const b = S.body;
-  for (const u of S.units.values()) { const big = big3(u.type), d = Math.hypot(u.x - b.x, u.z - b.z); if (!(big && d < 90) && !(d < 24 && (u.hurt > 0 || d < 8))) continue; const p = scr(u.x, u.y + UNITS[u.type].h * (u.type === 2 || u.type >= 8 ? 1.2 : u.type === 3 ? 1.15 : 1) + 0.35, u.z); if (!p) continue; const c = css(u.team); if (big) { bar(p[0], p[1], 92, 7, u.hp, c); text(['', '', 'Fomorian Giant', 'Glen Troll', 'Cù-Sìth', 'Battering Ram', 'Catapult', '', 'Glen Golem', 'Iron Giant'][u.type], p[0], p[1] - 7, '700 14px Alegreya', '#fff'); } else bar(p[0], p[1], 30, 3.5, u.hp, c); }
+  unitBars(b);
   for (const p of S.players.values()) { if (p.id === S.you || !p.alive) continue; const d = Math.hypot(p.x - b.x, p.z - b.z), ally = p.team === S.myTeam; if (d > (ally ? 120 : 38)) continue; if (!ally && d > 7) { // names do not shine through walls
       let hid = false; const N = Math.ceil(d / 0.7); for (let i = 1; i < N; i++) { const t = i / N; if (solidAt(lerp(b.x, p.x, t), lerp(b.y + 1.6, p.y + 1.6, t), lerp(b.z, p.z, t))) { hid = true; break; } } if (hid) continue; } const q = scr(p.x, p.y + 2.35, p.z); if (!q) continue; text(p.name, q[0], q[1] - 6, '700 15px Alegreya', css(p.team)); bar(q[0], q[1], 50, 5, p.hp / PLAYER_HP, css(p.team)); }
   // cannon health, either clan's, hurt or whole: shown while the crosshair is on the cannon
