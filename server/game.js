@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -19,9 +19,9 @@ export class Game {
   nameOf(t) { return ['Red', 'Blue'][t]; }
   /** Every clan but t. */
   foes(t) { return this.teams.filter((T) => T.t !== t); }
-  constructor(size, { seed = Math.random() } = {}) {
+  constructor(size, { seed = Math.random(), playtest = false } = {}) {
     useMap(this.map);
-    this.size = size; this.time = -5; this.tick = 0; this.over = null;
+    this.size = size; this.playtest = playtest; this.time = -5; this.tick = 0; this.over = null;
     this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
     this.gens = ISLES.map((I) => this.isleTimes[I.kind]).map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
@@ -371,7 +371,29 @@ export class Game {
       if (!pay(it.cost)) return fail('Not enough ' + this.short(it.cost) + '.');
       p.con[item] += it.give; this.emit({ e: 'bought', id, item }); return null;
     }
+    if (this.playtest && !p.bot) {
+      const orders = this.map === 'ffa' ? FFA_TEST_UNITS : VERSUS_TEST_UNITS;
+      if (Object.hasOwn(orders, item)) return this.buyTestUnit(p, item, orders[item], to, fail);
+    }
     return this.buyForClan(p, item, to, pay, fail);
+  }
+  buyTestUnit(p, item, order, to, fail) {
+    const guard = order.item === 'pillar', dest = guard ? p.team : this.sendTo(p, to);
+    if (dest < 0) return fail('Choose who to send it to.');
+    if (order.item) {
+      // Use the normal targeting, siege limits, summons and tower upgrades. Only payment changes.
+      const error = this.buyForClan(p, order.item, dest, () => true, fail);
+      if (error) return error;
+    } else {
+      const troops = this.units.filter((u) => u.team === p.team && u.type <= ARCHER);
+      if (troops.length >= TEST_TROOP_LIMIT) return fail(`Wait until fewer than ${TEST_TROOP_LIMIT} troops are in the field.`);
+      const u = this.addUnit(order.type, p.team, 0, 10, 0, dest);
+      if (this.map === 'ffa') { u.meet = true; u.wave = this.waveNo || 1; }
+      this.emit({ e: 'bought', id: p.id, item });
+    }
+    const m = guard ? 'An archer joined each gate tower.' : `Sent your ${order.name} to ${this.nameOf(dest)}.`;
+    this.emit({ e: 'toast', to: p.id, m });
+    return null;
   }
   buyForClan(p, item, to, pay, fail) {
     const id = p.id, T = this.teams[p.team];
@@ -806,6 +828,6 @@ export class Game {
   teamMsg(T) { return { t: 'team', team: T.t, up: T.up, chest: T.chest }; }
   info() { return { t: 'info', p: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.k, d: p.d, mk: p.mk, gd: Math.round(p.gd), orbs: p.orbs, wep: p.wep, sh: p.sh, arm: p.arm, rng: p.rng, pick: p.pick })) }; }
   full() {
-    return { t: 'full', size: this.size, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), sword: [this.sword.st, this.sword.x, this.sword.z], surge: this.gens.map((s) => (s.on ? 1 : 0)) };
+    return { t: 'full', size: this.size, playtest: this.playtest, lid: this.teams.map((T) => (T.lid ? 1 : 0)), time: this.time, max: this.teams.map((T) => [T.gates[0].max, T.gates[1].max, T.throne.max, ...T.cannons.map((c) => c.max)]), props: this.props.map((o) => this.propMsg(o)), pickups: [...this.pickups, ...this.bags].map((o) => ({ id: o.id, c: o.c || 'bag', x: o.x, y: o.y, z: o.z })), sword: [this.sword.st, this.sword.x, this.sword.z], surge: this.gens.map((s) => (s.on ? 1 : 0)) };
   }
 }

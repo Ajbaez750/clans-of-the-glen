@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Game, DT } from './game.js';
 import { FreeForAll } from './ffa.js';
+import { MODES, modeId, teamCapacity, autoFill, canStart } from '../shared/modes.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const PORT = process.env.PORT || 3000;
@@ -47,10 +48,10 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f<>&]/g, '').trim(
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
 
 class Room {
-  constructor(size, pub, ffa = false) {
-    this.ffa = ffa; this.clans = ffa ? [0, 1, 2, 3] : [0, 1]; // free for all: four castles, one player each
+  constructor(mode, pub) {
+    this.mode = mode; this.ffa = MODES[mode].ffa; this.clans = this.ffa ? [0, 1, 2, 3] : [0, 1];
     do this.code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[crypto.randomInt(24)]).join(''); while (rooms.has(this.code));
-    this.size = size; this.pub = pub; this.slots = []; this.state = 'lobby'; this.game = null; this.emptySince = 0; this.host = null;
+    this.size = teamCapacity(mode); this.pub = pub; this.slots = []; this.state = 'lobby'; this.game = null; this.emptySince = 0; this.host = null;
     rooms.set(this.code, this);
   }
   get humans() { return this.slots.filter((s) => s.ws); }
@@ -66,11 +67,18 @@ class Room {
     const used = new Set(this.slots.map((s) => s.name)); const free = BOT_NAMES.filter((n) => !used.has(n));
     this.slots.push({ pid: nextPid++, name: free[crypto.randomInt(free.length)], team: t, ws: null, bot: true });
   }
-  view() { return { t: 'room', code: this.code, ffa: this.ffa ? 1 : 0, size: this.size, pub: this.pub, state: this.state, host: this.host, slots: this.slots.map((s) => ({ id: s.pid, name: s.name, team: s.team, bot: s.bot })) }; }
+  get open() { return this.pub && this.state === 'lobby' && this.slots.length < this.size * this.clans.length; }
+  fill() { for (const t of this.clans) while (this.count(t) < this.size) this.addBot(t); }
+  view() { return { t: 'room', code: this.code, mode: this.mode, ffa: this.ffa ? 1 : 0, size: this.size, pub: this.pub, state: this.state, host: this.host, slots: this.slots.map((s) => ({ id: s.pid, name: s.name, team: s.team, bot: s.bot })) }; }
   sync() { const v = this.view(); for (const s of this.humans) send(s.ws, { ...v, you: s.pid }); }
   all(o) { const m = JSON.stringify(o); for (const s of this.humans) send(s.ws, m); }
   start() {
-    this.state = 'playing'; this.game = this.ffa ? new FreeForAll() : new Game(this.size); this.overT = 0;
+    if (this.state !== 'lobby' || !canStart(this.mode, this.slots)) return;
+    if (autoFill(this.mode)) this.fill();
+    // Scale both castles, forges and starting waves to the larger team, not the lobby capacity.
+    const size = Math.max(...this.clans.map((t) => this.count(t)));
+    const rules = { playtest: MODES[this.mode].playtest };
+    this.state = 'playing'; this.game = this.ffa ? new FreeForAll(rules) : new Game(size, rules); this.overT = 0;
     for (const s of this.slots) { s.p = this.game.addPlayer(s.pid, s.name, s.team, !s.ws); s.p.lastQueued = 0; if (s.ws) tokens.set(s.token, { room: this, slot: s }); }
     this.sync(); for (const s of this.humans) this.sendFull(s);
   }
@@ -114,7 +122,7 @@ class Room {
     if (this.overT && Date.now() - this.overT > 45000) this.toLobby();
   }
 }
-const listMsg = () => ({ t: 'rooms', l: [...rooms.values()].filter((r) => r.pub && r.state === 'lobby' && r.slots.length < r.size * r.clans.length).slice(0, 20).map((r) => ({ code: r.code, size: r.size, ffa: r.ffa ? 1 : 0, n: r.humans.length, host: r.slots.find((s) => s.pid === r.host)?.name })), online: wss.clients.size });
+const listMsg = () => ({ t: 'rooms', l: [...rooms.values()].filter((r) => r.open).slice(0, 20).map((r) => ({ code: r.code, mode: r.mode, size: r.size, ffa: r.ffa ? 1 : 0, n: r.humans.length, host: r.slots.find((s) => s.pid === r.host)?.name })), online: wss.clients.size });
 
 // ---------------------------------------------------------------- sockets
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192, perMessageDeflate: false });
@@ -141,10 +149,10 @@ wss.on('connection', (ws) => {
       case 'name': ws.name = clean(m.name, 16) || 'Wanderer'; if (s && r.state === 'lobby') { s.name = ws.name; r.sync(); } break;
       case 'list': send(ws, listMsg()); break;
       case 'create': case 'quick': {
-        if (r || !ws.token) break; const ffa = !!m.ffa, size = ffa ? 1 : Math.max(1, Math.min(4, m.size | 0));
-        if (m.t === 'quick') { const q = [...rooms.values()].find((q) => q.pub && q.state === 'lobby' && q.ffa === ffa && q.size === size && q.slots.length < size * q.clans.length); if (q && q.join(ws, ws.name)) break; }
+        if (r || !ws.token) break; const mode = modeId(m.mode, m.ffa);
+        if (m.t === 'quick') { const q = [...rooms.values()].find((q) => q.open && q.mode === mode); if (q && q.join(ws, ws.name)) break; }
         if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', m: 'The server is full right now. Try again in a few minutes.' }); break; }
-        new Room(size, m.t === 'quick' || !!m.pub, ffa).join(ws, ws.name); break;
+        new Room(mode, m.t === 'quick' || !!m.pub).join(ws, ws.name); break;
       }
       case 'join': {
         if (r || !ws.token) break; const q = rooms.get(clean(m.code, 4).toUpperCase());
@@ -152,12 +160,8 @@ wss.on('connection', (ws) => {
       }
       case 'leave': if (r) { r.leave(ws, false); send(ws, { t: 'left' }); send(ws, listMsg()); } break;
       case 'team': if (r && r.state === 'lobby' && r.clans.includes(m.team) && r.count(m.team) < r.size) { s.team = m.team; r.sync(); } break;
-      case 'bot': if (r && r.host === s.pid && r.state === 'lobby') { if (m.fill) for (const t of r.clans) while (r.count(t) < r.size) r.addBot(t); else if (m.rm) { const i = r.slots.findIndex((q) => q.pid === m.rm && q.bot); if (i >= 0) r.slots.splice(i, 1); } else if (r.clans.includes(m.team)) r.addBot(m.team); r.sync(); } break;
-      case 'start': {
-        if (!r || r.host !== s.pid || r.state !== 'lobby') break;
-        if (r.ffa) for (const t of r.clans) if (!r.count(t)) r.addBot(t); // a free for all always has four armies: bots take the empty castles
-        if (r.clans.every((t) => r.count(t) === r.size)) r.start(); break;
-      }
+      case 'bot': if (r && r.host === s.pid && r.state === 'lobby') { if (m.fill) r.fill(); else if (m.rm) { const i = r.slots.findIndex((q) => q.pid === m.rm && q.bot); if (i >= 0) r.slots.splice(i, 1); } else if (r.clans.includes(m.team)) r.addBot(m.team); r.sync(); } break;
+      case 'start': if (r && r.host === s.pid) r.start(); break;
       case 'lobby': if (r && r.state === 'playing' && r.game.over) r.toLobby(); break;
       case 'chest': if (r && r.game && s.p) { if (m.c) r.game.moveChest(s.pid, m.c, m.n); else r.game.useChest(s.pid, m.open); } break;
       case 'buy': if (r && r.game && s.p) r.game.buy(s.pid, String(m.id), Number.isInteger(m.to) ? m.to : undefined); break;
