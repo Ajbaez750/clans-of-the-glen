@@ -271,8 +271,9 @@ export class Game {
     } else if (v.kind === 'prop') { v.hp -= dmg; if (v.hp <= 0) this.removeProp(v); }
     else {
       if (v.kind === 'throne' && this.teams[v.team].gates[1].hp > 0) return;
-      if (v.kind !== 'cannon') dmg *= this.frost; // winter never softens the cannons
-      else if (o.pick) dmg = Math.min(dmg, v.max / MIN_PICK_HITS);
+      if (v.kind === 'cannon') {
+        if (o.pick) dmg = Math.min(dmg, v.max / MIN_PICK_HITS);
+      } else if (!(src.kind === 'u' && src.type <= ARCHER)) dmg *= this.frost;
       v.hp -= dmg; v.lastHit = this.time; if (byP) byP.gd += dmg;
       const T = this.teams[v.team];
       if (v.kind === 'cannon') { // each cannon raises its own alarm, never drowned out by the gates
@@ -431,10 +432,9 @@ export class Game {
   muster(team, x, d) { return [x, toZ(team, d)]; }
   addUnit(type, team, x, d, y = 0, dest = 1 - team) {
     const s = UNITS[type], T = this.teams[team];
-    // clans harden as the war drags on, and a breach of the enemy gate puts heart into them
-    const small = type <= ARCHER, age = Math.max(0, this.time / 60 - 4), fervor = small && this.teams[dest].gates[0].hp <= 0, at = this.muster(team, x, d);
-    const hp = s.hp * (small || type === GUARD ? 1 + 0.2 * T.up.mhp : 1) * (small ? (1 + 0.05 * age) * (fervor ? 1.6 : 1) : 1);
-    const u = { kind: 'u', id: this.nextId++, type, team, dest, x: at[0], y, z: at[1], yaw: faceOut(team), hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null, pow: small ? (1 + 0.03 * age) * (fervor ? 1.35 : 1) : 1, sap: small ? 1 + 0.12 * age : 1 };
+    const at = this.muster(team, x, d);
+    const hp = s.hp * (type <= ARCHER || type === GUARD ? 1 + 0.2 * T.up.mhp : 1);
+    const u = { kind: 'u', id: this.nextId++, type, team, dest, x: at[0], y, z: at[1], yaw: faceOut(team), hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null };
     this.units.push(u); return u;
   }
   wave() {
@@ -619,10 +619,10 @@ export class Game {
   }
   unitHit(u, t) {
     if (u.hp <= 0 || ((t.hp <= 0 || t.alive === false) && u.type !== GOLEM)) return;
-    const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) * u.pow : 1, tp = t.body || t;
+    const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) : 1, tp = t.body || t;
     const st = t.kind === 'gate' || t.kind === 'throne' || t.kind === 'cannon';
     const small = u.type <= ARCHER || u.type === GUARD;
-    const dmg = t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate * u.sap : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
+    const dmg = t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
     const d = Math.hypot(tp.x - u.x, tp.z - u.z);
     if (u.type === ARCHER || u.type === GUARD) {
       const T = d / 30 + 0.12; const [jx, jz] = this.aimAt(u, t, tp), ty = st ? 2.5 : tp.y + 1.2;

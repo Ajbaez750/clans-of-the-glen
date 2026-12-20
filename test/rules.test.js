@@ -1,5 +1,6 @@
 // Checks the game rules against the real simulation. Run with: npm test
 import assert from 'node:assert/strict';
+import { FreeForAll } from '../server/ffa.js';
 import { Game, DT } from '../server/game.js';
 import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
 import { MODES, modeId, teamCapacity, canStart } from '../shared/modes.js';
@@ -89,6 +90,32 @@ t('the client gets live whole HP for every two-clan unit, including small hits o
         const v = readUnit(data, 6 + 14 * i);
         assert.deepEqual([v.id, v.type, v.team, v.hp, v.max], [u.id, u.type, u.team, Math.ceil(u.hp), u.max]);
       });
+    }
+  }
+});
+t('minion health and hits stay constant across waves, breaches and winter in every mode', () => {
+  for (const { ffa, playtest } of Object.values(MODES)) {
+    const g = ffa ? new FreeForAll({ playtest }) : new Game(1, { playtest });
+    for (const [minute, level] of [[0, 0], [15, 0], [35, 0], [35, 1], [35, 3]]) {
+      g.time = minute * 60;
+      g.teams[0].up.mhp = g.teams[0].up.mdmg = level;
+      if (minute) for (const team of g.teams) team.gates[0].hp = 0;
+      g.units.length = 0;
+      g.wave();
+      for (const [type, hp, hit, gateHit] of [[UNIT.WARRIOR, 100, 10, 4], [UNIT.ARCHER, 70, 9, 2]]) {
+        const u = g.units.find(v => v.team === 0 && v.type === type);
+        const scale = 1 + level * 0.2;
+        assert.equal(u.hp, hp * scale);
+        assert.equal(u.max, u.hp);
+        const enemy = g.addUnit(UNIT.WARRIOR, 1, 0, 20, 0, 0);
+        Object.assign(enemy, { x: u.x, z: u.z });
+        for (const [target, damage] of [[enemy, hit], [g.teams[1].gates[1], gateHit]]) {
+          const before = target.hp;
+          g.unitHit(u, target);
+          if (type === UNIT.ARCHER) g.hurt(target, g.lobs.pop().dmg, u);
+          assert.ok(Math.abs(before - target.hp - damage * scale) < 1e-6);
+        }
+      }
     }
   }
 });

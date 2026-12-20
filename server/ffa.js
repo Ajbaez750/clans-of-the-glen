@@ -119,8 +119,8 @@ export class FreeForAll extends Game {
   }
   unitAttack(u, t, s) { super.unitAttack(u, t, s); if (u.type === HOUND) u.cd = GHOST.cd; }
   unitHit(u, t) {
-    if (u.type === IRON) { if (u.hp > 0 && t.hp > 0) { this.hurt(t, UNITS[IRON].gate * u.sap, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: 'giant' }); } return; }
-    if (u.type === HOUND && (t.kind === 'gate' || t.kind === 'throne')) { if (u.hp > 0 && t.hp > 0) this.hurt(t, GHOST.gate * u.sap, u); return; }
+    if (u.type === IRON) { if (u.hp > 0 && t.hp > 0) { this.hurt(t, UNITS[IRON].gate, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: 'giant' }); } return; }
+    if (u.type === HOUND && (t.kind === 'gate' || t.kind === 'throne')) { if (u.hp > 0 && t.hp > 0) this.hurt(t, GHOST.gate, u); return; }
     if (u.type !== HOUND || t.kind !== 'u') return super.unitHit(u, t);
     if (u.hp <= 0 || t.hp <= 0 || dist2(u, t) > 25) return; const bite = GHOST.bite * this.grown();
     for (const v of this.units) if (v !== t && v.team !== u.team && v.hp > 0 && v.type <= ARCHER && dist2(v, t) < GHOST.reach ** 2) this.hurt(v, bite * GHOST.cleave, u);
