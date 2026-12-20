@@ -1,6 +1,15 @@
 # Clans of the Glen
 
-A cel-shaded castle siege in the Scottish Highlands: part war simulator, part MOBA. Two clans and one glen, 1v1 to 4v4, or a four-castle free for all, in the browser.
+[Play Clans of the Glen](https://clans-of-the-glen.onrender.com/) in your browser. All four choices use the same public game. Choose a mode, then find a match or create a private one. Friends can join with the four-letter code.
+
+| Mode | Who plays |
+| --- | --- |
+| **Versus** | One to four players per clan. Teams may be uneven. Add bots if you like. The host can start once both sides have someone. |
+| **Free for All** | Four rival castles. Bots take empty castles when the host starts. |
+| **Versus Playtest** | Two teams of four. Bots fill open places at the start. |
+| **FFA Playtest** | Four rival castles with bots in any empty places. |
+
+Both playtests include the merchant's **Free units** tab. Press **E** at your merchant to try the units from that map. In FFA Playtest, choose a rival for each marching unit. The Iron Giant is exclusive to the four-castle map. The regular shop and bots still use normal prices. All monsters and siege engines share the limit of five per clan.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ajbaez750/clans-of-the-glen)
 
@@ -55,7 +64,7 @@ npm start        # http://localhost:3000
 
 A separate mode with its own map. Anything not listed here works as above.
 
-- **Temporary testing.** Press **E** at your merchant and open **Free units**. Pick a warrior, archer, monster, battering ram or catapult and choose a rival. Gate-tower archers add one defender to each of your towers per level. These orders cost nothing. The regular shop and bots still use normal prices. Paid and free monsters and siege engines share the limit of five per castle.
+
 - Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
@@ -71,6 +80,7 @@ A separate mode with its own map. Anything not listed here works as above.
 
 | Path | What |
 | --- | --- |
+| `shared/modes.js` | Mode names, team sizes and start rules |
 | `shared/items.js` | Prices, damage, health, isle spawn and surge times. Start here to rebalance |
 | `shared/map.js`, `shared/physics.js` | World layout and movement, used by both server and client |
 | `server/game.js` | The whole match simulation |

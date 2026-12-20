@@ -9,19 +9,24 @@ You are helping the owner of this repository ("I" and "me" below) change the bro
 ## 1. How to work with me
 
 1. I describe changes in plain language and am not reading the code, so explain results in plain language too.
-2. Change only what I ask for. If I name a game mode, change only that mode. The two-clan modes (1v1 to 4v4) and Free for All must not affect each other by accident.
+2. Change only what I ask for. If I name a game mode, change only that mode. Versus and Free for All must not affect each other by accident.
 3. Read the real files before editing. Do not write code from this summary alone, and do not guess what a function does.
 4. If you can edit the repository, work on a branch or pull request. If you can only read it, give me complete replacement functions with the file name and exactly what they replace.
 5. Run `npm run build` and `npm test` before calling anything finished. If you could not run them, say so.
 6. Ask before publishing. Publishing restarts the server and ends every match in progress.
 7. More than one AI assistant works on this repository. Pull the latest `main` first, keep commits small, and describe what each one changes.
 8. When a change makes this file or `README.md` wrong, update them in the same commit.
+9. Keep one public game on Render. Playtests are modes inside the game. Give me the public Google Chrome link after changes and keep the desktop shortcut pointed there.
 
 ## 2. The game in short
 
-A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: war simulator and MOBA, in the browser, with bots. Inspirations: Minecraft Bedwars, Chivalry, League of Legends. Modes: 1v1, 2v2, 3v3, 4v4 (red against blue), and Free for All (four castles, one player each). Break the front gate, then the throne room gate, then the throne.
+A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: war simulator and MOBA, in the browser, with bots. Inspirations: Minecraft Bedwars, Chivalry, League of Legends. Choose Versus, Free for All, Versus Playtest or FFA Playtest. Break the front gate, then the throne room gate, then the throne.
 
 ## 3. Rules, all modes
+
+- **Matchmaking** separates the four choices. Codes join a specific room. A room keeps its mode through reconnects and rematches.
+- **Versus** allows one to four players on each side, including bots. Teams may be uneven. The larger team's size sets both clans' gate and throne health, forge rates and first wave. The host chooses whether to add bots. **Versus Playtest** always fills both teams to four at the start.
+- **Playtests** give human players a Free units tab at the merchant. The server checks `Game.playtest` before accepting orders from `VERSUS_TEST_UNITS` or `FFA_TEST_UNITS`. Versus has nine types and FFA adds the Iron Giant. Bots and the normal shop still pay. Free orders share the five-unit siege limit and three tower levels. Extra troop orders stop at 40 marching troops per clan.
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
 - **Live health** appears above troops within 32 m (38 m for 2.5 seconds after a hit). Monsters and siege engines show current and maximum HP within 90 m. Rival Cù-Sìths stay hidden from active players in Free for All.
@@ -45,7 +50,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 
 A separate mode with its own map. Anything not listed here works as above.
 
-- **Temporary testing.** The merchant's **Free units** tab lets human players try all ten unit types. `FFA_TEST_UNITS` in `shared/items.js` lists the free orders. Only `FreeForAll.buyForClan` accepts them. The regular shop and bots still pay normal prices. Free orders share the five-unit siege limit and three tower levels. Extra warriors and archers join the current wave. Their orders stop at 40 marching troops per clan to leave room for the next wave.
+
 - Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
@@ -101,6 +106,7 @@ Node 22, ES modules, plain JavaScript, no framework and no TypeScript. Dependenc
 
 | File | What it does |
 | --- | --- |
+| `shared/modes.js` | Mode names, team sizes, bot filling and start rules |
 | `shared/items.js` | Every price, stat and timer. Start here for balance |
 | `shared/map.js` | Both maps: terrain, castle layout, colliders, isles, shop and forge positions |
 | `shared/physics.js` | Player movement, used by server and client |
@@ -145,7 +151,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 47 shared rules and 26 Free for All rules
+npm test                     # 50 shared rules and 26 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```
