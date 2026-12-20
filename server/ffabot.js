@@ -31,10 +31,15 @@ export function rivalOf(g, p) {
   let best = -1, top = -1e9; for (const T of g.living(p.team)) { const left = (T.gates[0].hp / T.gates[0].max + T.gates[1].hp / T.gates[1].max + T.throne.hp / T.throne.max) / 3, s = Math.random() * 1.3 - left; if (s > top) { top = s; best = T.t; } }
   a.et = best < 0 ? (p.team + 1) % 4 : best; a.etT = g.time + 100 + Math.random() * 80; return a.et;
 }
+/** Siege engines cost gold here and the Iron Giant iron, so a bot spends its savings on them once it is well armed itself. */
+export function ffaSiege(g, p, a, my) {
+  if (g.time < (a.sgT || 0)) return false; a.sgT = g.time + 4; const have = (c) => p[c] + my.chest[c], k = have('fe') >= 560 ? 'irongiant' : p.wep && p.arm >= 2 && have('au') >= 150 ? (Math.random() < 0.5 ? 'catapult' : 'ram') : null;
+  return !!k && g.buy(p.id, k, a.et) === null;
+}
 export function ffaDecide(g, p, a, my, en, home) {
   a.dash = false; const now = g.time, P = points[p.team], b = p.body, et = en.t, to = (x, d, o) => { const [X, Z] = toWorld(et, x, d); a.goal = { x: X, z: Z, ...o }; }, own = (x, d, o) => { const [X, Z] = toWorld(p.team, x, d); a.goal = { x: X, z: Z, ...o }; };
   if (home && p.alive) shop(g, p, a, my, en);
-  const near = g.units.filter((u) => u.team !== p.team && u.type !== UNIT.GUARD && sectorOf(u.x, u.z) === p.team && depthOf(p.team, u.x, u.z) > -12), thieves = [...g.players.values()].some((q) => q.team !== p.team && q.alive && sectorOf(q.body.x, q.body.z) === p.team && Math.abs(acrossOf(p.team, q.body.x, q.body.z)) < 34 && depthOf(p.team, q.body.x, q.body.z) > -8), defend = near.length > 3 || near.some((u) => u.type >= 2) || thieves;
+  const near = g.units.filter((u) => u.team !== p.team && u.type !== UNIT.GUARD && !g.ghost(u) && sectorOf(u.x, u.z) === p.team && depthOf(p.team, u.x, u.z) > -12), thieves = [...g.players.values()].some((q) => q.team !== p.team && q.alive && sectorOf(q.body.x, q.body.z) === p.team && Math.abs(acrossOf(p.team, q.body.x, q.body.z)) < 34 && depthOf(p.team, q.body.x, q.body.z) > -8), defend = near.length > 3 || near.some((u) => u.type >= 2) || thieves;
   const lying = (i) => g.pickups.filter((k) => Math.hypot(k.x - ISLES[i].x, k.z - ISLES[i].z) < 24).length, mine = [0, 1, 2, 3].filter((i) => depthOf(p.team, ISLES[i].x, ISLES[i].z) > -10), evs = mine.filter((i) => g.gens[i].on || lying(i) >= 3);
   if (a.mode === 'gather' && now > a.until + (p.hp < 60 ? 14 : 0)) a.mode = 'push';
   if (evs.length && !(now > g.winterAt * 60 && en.gates[0].hp <= 0) && a.mode !== 'event' && p.hp > 80 && now > (a.evSkip || 0)) { a.evSkip = now + 75; if (Math.random() < (now > 1500 ? 0.2 : 0.7)) { a.mode = 'event'; a.ev = evs[Math.floor(Math.random() * evs.length)]; } }
@@ -58,7 +63,7 @@ export function ffaDecide(g, p, a, my, en, home) {
   const here = depthOf(et, b.x, b.z); if (en.gates[0].hp <= 0 && here > -45) { a.commit = now + 2; a.dash = en.gates[1].hp <= 0 || here < 8; }
   const front = g.units.filter((u) => u.team === p.team && u.type <= 1 && u.dest === et && !u.meet).reduce((m, u) => Math.max(m, depthOf(et, u.x, u.z)), -200);
   if (en.gates[0].hp > 0) {
-    const siege = g.units.find((u) => u.team === p.team && u.type >= 2 && u.type <= 8 && u.type !== UNIT.GUARD && u.dest === et);
+    const siege = g.units.find((u) => u.team === p.team && u.type >= 2 && u.type !== UNIT.GUARD && u.type !== UNIT.HOUND && u.dest === et);
     if (![...g.players.values()].some((q) => q.team === et && q.alive && q.hp > 40) && now > 150) a.commit = now + 14;
     if (siege && here < -24 && depthOf(et, siege.x, siege.z) < -20) a.goal = { x: siege.x + (a.seed - 0.5) * 8, z: siege.z, stop: 4 };
     else if ((a.commit || 0) > now || front > -16 || (here > -24 && p.hp > 50) || (now > 480 && p.hp > 100)) to((a.seed - 0.5) * 5, 0.2, { hit: 1, r: 2.4, stop: 0.7 });

@@ -56,8 +56,10 @@ A separate mode with its own map. Anything not listed here works as above.
 
 - Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
-- **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and goes for the castle they were given. Out on the field, survivors and the next outgoing wave pass each other by. The wave size upgrade is not sold.
-- **Siege engines and monsters** are sent to a player of your choice.
+- **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
+- **Siege engines and monsters** are sent to a player of your choice, and like every troop they go by way of the crossroads, never straight across the grass. Rams cost 100 gold and catapults 150.
+- **The Iron Giant** (500 iron, only here) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
+- **The Cù-Sìth** is different here, on trial: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can, and it is frail. It only hunts warriors and archers, with a bite that cuts through whole groups, and lies in wait outside a closed castle for the next wave.
 - **Cannons** have a shorter reach (46 m instead of 62), so none can fire on an isle or the road to it.
 - **Excalibur** rises at one of four spots, on the roads to the isles.
 - **Winter** comes at 20:00 and bites harder, as four thrones have to fall instead of one. From 35:00 the frost splits the gates by itself: the front gates are gone by about 42:00, the throne room gates by about 49:00.

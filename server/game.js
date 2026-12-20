@@ -4,9 +4,9 @@ import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, R
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
-const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD, GOLEM } = UNIT;
+const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD, GOLEM, IRON } = UNIT;
 export const MON = (t) => t === GIANT || t === TROLL || t === HOUND || t === GOLEM;
-const SIEGE_T = (t) => t === RAM || t === CATAPULT;
+const SIEGE_T = (t) => t === RAM || t === CATAPULT || t === IRON;
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const CURS = ['fe', 'au', 'pe', 'ru'], between = ([a, b]) => a + Math.random() * (b - a);
@@ -197,7 +197,7 @@ export class Game {
     const foes = this.foes(p.team), base = w.dmg * this.dmgMul(p) * (heavy ? 1.75 : 1);
     let hits = 0; const maxHits = p.wep === 4 ? 99 : heavy ? 5 : 3;
     for (const q of this.players.values()) if (q.team !== p.team && q.alive && this.inArc(p, q.body.x, q.body.z, q.body.y, 0.45, w.range, w.arc)) { if (hits++ < maxHits) this.hurt(q, base, p, { melee: 1, heavy }); }
-    const us = this.units.filter((u) => u.team !== p.team && u.hp > 0 && this.inArc(p, u.x, u.z, Math.abs(u.y - p.body.y) < UNITS[u.type].h ? p.body.y : u.y, UNITS[u.type].r, w.range, w.arc)).sort((a, b) => dist2(a, p.body) - dist2(b, p.body));
+    const us = this.units.filter((u) => u.team !== p.team && u.hp > 0 && !this.ghost(u) && this.inArc(p, u.x, u.z, Math.abs(u.y - p.body.y) < UNITS[u.type].h ? p.body.y : u.y, UNITS[u.type].r, w.range, w.arc)).sort((a, b) => dist2(a, p.body) - dist2(b, p.body));
     for (const u of us) if (hits++ < maxHits) this.hurt(u, base, p, { melee: 1 });
     // structures
     let structure = null;
@@ -378,19 +378,22 @@ export class Game {
       T.up[item]++; T.dirty = true; if (item === 'pillar') this.syncGuards(T);
       this.emit({ e: 'bought', id, item }); this.emit({ e: 'teamup', team: p.team, m: `${p.name} bought ${it.name} ${['I', 'II', 'III', 'IV'][l]}` }); return null;
     }
-    if (SIEGE[item]) {
-      const it = SIEGE[item];
+    if (this.siege[item]) {
+      const it = this.siege[item];
       const dest = this.sendTo(p, to); if (dest < 0) return fail('Choose who to send it to.');
       if (item === 'giant' && this.teams[dest].gates.every((g) => g.hp <= 0)) return fail('No gates are left for a giant to break.');
       if (this.units.filter((u) => u.team === p.team && u.type >= 2 && u.type !== GUARD).length >= 5) return fail('Your siege force is at its limit of 5.');
       if (!pay(it.cost)) return fail('Not enough Cailleach Runes.');
-      const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT, golem: GOLEM }[item];
+      const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT, golem: GOLEM, irongiant: IRON }[item];
       this.addUnit(type, p.team, 0, 20).dest = dest;
       this.emit({ e: 'bought', id, item });
       this.emit({ e: 'summon', team: p.team, type, monster: it.monster ? 1 : 0, ...this.summonMsg(p, it, dest) }); return null;
     }
     return fail('Unknown item.');
   }
+  get siege() { return SIEGE; }
+  /** A unit that players and cannons can neither see nor hurt. */
+  ghost() { return false; }
   noUpgrade() { return false; }
   sendTo(p) { return 1 - p.team; }
   summonMsg(p, it) { return { m: it.monster ? `${this.nameOf(p.team)} has summoned a ${it.name}!` : `${this.nameOf(p.team)} has built a ${it.name}` }; }
@@ -492,7 +495,6 @@ export class Game {
       if (v.team === u.team || v.hp <= 0) continue;
       const d = dist2(u, v); if (d > 1225) continue;
       if (!seeU(v)) continue;
-      if (this.passing(u, v)) continue;
       if (v.type <= ARCHER) anyNear = true;
       const m = v.type === GIANT || v.type === TROLL || v.type === GOLEM;
       if (m && u.type <= ARCHER && d < 18 * 18 && d < md) { md = d; mon = v; }
@@ -515,8 +517,6 @@ export class Game {
     }
     return null;
   }
-  /** Two enemies who walk past each other without a fight. */
-  passing() { return false; }
   seePlayer(u, q, uz, ranged) { if (q.invuln > 0) return false; if (u.type === GUARD) return true; return this.zone(q.body.x, q.body.z) === uz && (Math.abs(q.body.y - u.y) < 2.6 || (ranged && Math.abs(q.body.y - u.y) < 16)); }
 
   stepUnit(u) {
@@ -581,7 +581,7 @@ export class Game {
   unitAttack(u, t, s) {
     u.cd = s.cd * (0.92 + Math.random() * 0.16); u.st = 1; u.stT = Math.min(0.8, s.cd * 0.7);
     if (u.type === ARCHER || u.type === GUARD) { u.wind = { t: 0.35, v: t }; u.stT = 0.6; }
-    else if (u.type >= GIANT) { const w = { [GOLEM]: 1.65, [GIANT]: 1.1, [TROLL]: 1.05, [HOUND]: 0.25, [RAM]: 0.9, [CATAPULT]: 0.5 }[u.type]; u.wind = { t: w, v: t }; u.stT = w + 0.5; }
+    else if (u.type >= GIANT) { const w = { [GOLEM]: 1.65, [GIANT]: 1.1, [TROLL]: 1.05, [HOUND]: 0.25, [RAM]: 0.9, [CATAPULT]: 0.5, [IRON]: 1.1 }[u.type]; u.wind = { t: w, v: t }; u.stT = w + 0.5; }
     else u.wind = { t: 0.3, v: t };
   }
   unitHit(u, t) {
@@ -664,7 +664,7 @@ export class Game {
       let best = null, bd = 1e9;
       if (c.focus && !this.inSights(T, c, c.focus)) c.focus = null;
       if (c.focus) { best = c.focus; bd = dist2(best.body, c); }
-      else for (const u of this.units) if (u.team !== T.t && u.hp > 0 && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
+      else for (const u of this.units) if (u.team !== T.t && u.hp > 0 && !this.ghost(u) && this.cannonReach(T, c, u.x, u.y, u.z, false)) { const d = dist2(u, c); if (d < bd) { bd = d; best = u; } }
       if (!best) for (const p of this.players.values()) if (p.team !== T.t && p.alive && !(p.invuln > 0) && this.cannonReach(T, c, p.body.x, p.body.y, p.body.z, true)) { const d = dist2(p.body, c); if (d < bd) { bd = d; best = p; } }
       if (!best) continue; if (best.kind === 'p') c.focus = best;
       // the ball follows whoever it was fired at; only the back pair also bursts
@@ -692,7 +692,7 @@ export class Game {
       for (let k = 0; k < n && !dead; k++) {
         p.x += p.vx * DT / n; p.y += p.vy * DT / n; p.z += p.vz * DT / n;
         for (const q of this.players.values()) if (q.team !== p.team && q.alive && p.y > q.body.y - 0.1 && p.y < q.body.y + 2 && (p.x - q.body.x) ** 2 + (p.z - q.body.z) ** 2 < 0.36) { hit = q; break; }
-        if (!hit) for (const u of this.units) if (u.team !== p.team && u.hp > 0) { const s = UNITS[u.type]; if (p.y > u.y - 0.1 && p.y < u.y + s.h && (p.x - u.x) ** 2 + (p.z - u.z) ** 2 < (s.r + 0.12) ** 2) { hit = u; break; } }
+        if (!hit) for (const u of this.units) if (u.team !== p.team && u.hp > 0 && !this.ghost(u)) { const s = UNITS[u.type]; if (p.y > u.y - 0.1 && p.y < u.y + s.h && (p.x - u.x) ** 2 + (p.z - u.z) ** 2 < (s.r + 0.12) ** 2) { hit = u; break; } }
         for (const E of foes) { if (hit) break;
         for (const c of E.cannons) if (c.hp > 0 && (p.x - c.x) ** 2 + (p.y - c.y - 0.8) ** 2 + (p.z - c.z) ** 2 < 2.6) { hit = c; break; }
         if (!hit && E.gates[1].hp <= 0 && E.throne.hp > 0 && (p.x - E.throne.x) ** 2 + (p.z - E.throne.z) ** 2 < 2 && p.y < 5) hit = E.throne;

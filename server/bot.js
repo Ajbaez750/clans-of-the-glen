@@ -1,8 +1,8 @@
 // Computer-controlled players. They use exactly the same inputs a human sends.
 import { points, toZ, toD, toWorld, depthOf, ISLE_X, TEAM_SIGN } from '../shared/map.js';
-import { ffaRoute, ffaRegion, ffaDecide, rivalOf } from './ffabot.js';
+import { ffaRoute, ffaRegion, ffaDecide, ffaSiege, rivalOf } from './ffabot.js';
 import { K } from '../shared/physics.js';
-import { WINTER, GENS, SIEGE, UNITS, TEAMUP, UNIT } from '../shared/items.js';
+import { WINTER, GENS, UNITS, TEAMUP, UNIT } from '../shared/items.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -50,7 +50,7 @@ export function botThink(g, p) {
   let foe = null, fd = a.mode === 'gather' ? 7 : 11;
   const z0 = g.zone(b.x, b.z);
   for (const q of g.players.values()) if (q.team !== p.team && q.alive && q.invuln <= 0 && Math.abs(q.body.y - b.y) < 3 && g.zone(q.body.x, q.body.z) === z0) { const d = D(q.body, b); if (d < fd + 3) { fd = Math.min(fd, d); foe = q; } }
-  if (!foe && a.mode !== 'event' && a.mode !== 'sword') for (const u of g.units) if (u.team !== p.team && u.type !== UNIT.GUARD && Math.abs(u.y - b.y) < 2 && g.zone(u.x, u.z) === z0) { const d = D(u, b) - UNITS[u.type].r; if (d < fd) { fd = d; foe = u; } }
+  if (!foe && a.mode !== 'event' && a.mode !== 'sword') for (const u of g.units) if (u.team !== p.team && u.type !== UNIT.GUARD && !g.ghost(u) && Math.abs(u.y - b.y) < 2 && g.zone(u.x, u.z) === z0) { const d = D(u, b) - UNITS[u.type].r; if (d < fd) { fd = d; foe = u; } }
   if (ffa && a.dash && foe && fd > 2.6) foe = null; // the way to the throne is open: run for it
   const low = p.hp < 30 + a.seed * 20;
   if (low && a.mode !== 'gather' && !(foe && fd < 4)) { a.mode = 'gather'; a.until = now + 16; }
@@ -157,7 +157,8 @@ export function shop(g, p, a, my, en) {
   const can = (c) => Object.entries(c).every(([k, v]) => p[k] >= v);
   const tryBuy = (id, cost) => { if (can(cost)) { g.buy(p.id, id, p.ai.et); return true; } return false; };
   if (!hasHuman(g, p)) {
-    if (p.ru >= (a.save || 5)) { const opts = Object.keys(SIEGE).map((k) => [k, SIEGE[k].cost.ru]).filter((o) => o[1] <= p.ru).sort((x, y) => y[1] - x[1]), o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
+    if (g.map === 'ffa' && ffaSiege(g, p, a, my)) return;
+    if (p.ru >= (a.save || 5)) { const L = g.siege, opts = Object.keys(L).map((k) => [k, L[k].cost.ru]).filter((o) => o[1] <= p.ru).sort((x, y) => y[1] - x[1]), o = Math.random() < 0.5 ? opts[0] : opts[Math.floor(Math.random() * opts.length)]; if (o && tryBuy(o[0], { ru: o[1] })) { a.save = Math.random() < 0.2 ? 36 : 5; return; } }
     const ks = blessings(g, my, p.pe), k = ks[Math.floor(Math.random() * ks.length)]; if (k && tryBuy(k, { pe: TEAMUP[k].cost[my.up[k]] })) return;
   }
   if (p.hp < 95 && p.con.haggis < 2 && tryBuy('haggis', { fe: 18 })) return;

@@ -110,6 +110,18 @@ function giantParts(team) {
   arm(aL, fL, -1); arm(aR, fR, 1); const leg = (u, l) => { u.cap(0.15, 0.24, { p: [0, -0.17, 0], c: sk }); l.cap(0.12, 0.2, { p: [0, -0.14, 0], c: sk }); l.cyl(0.155, 0.15, 0.22, 9, { p: [0, -0.2, 0], c: 0x8a6a48 }); for (const y of [-0.13, -0.2, -0.27]) l.torus(0.15, 0.016, { p: [0, y, 0], r: [1.4, 0, 0], c: 0x4a2f22 }, 6.283, 4, 10); l.sph(0.14, { p: [0, -0.35, -0.08], s: [0.95, 0.55, 1.55], c: 0x6a4a34 }); }; leg(uL, lL); leg(uR, lR);
   return P.map((g) => g.build());
 }
+/** The Iron Giant: a smithy that walks. Riveted boiler plate, a furnace behind the ribs, chimneys on its back, a bucket helm with bull horns. */
+function ironParts(team) {
+  const tc = TEAM[team], P = Array.from({ length: 10 }, () => new Geo()), [T, H, aL, fL, aR, fR, uL, lL, uR, lR] = P, ir = 0x59606e, lt = 0x7d8798, dk = 0x343945, hot = 0xff7a1e, glow = 0xffd257;
+  const rivets = (g, n, r, y, sz = 0.84) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; g.sph(0.018, { p: [Math.sin(a) * r, y, Math.cos(a) * r * sz], c: lt }, 5, 4); } };
+  T.cyl(0.36, 0.4, 0.34, 14, { p: [0, 0.42, 0], s: [1.1, 1, 0.84], c: ir }); T.cyl(0.4, 0.3, 0.3, 14, { p: [0, 0.12, 0], s: [1.1, 1, 0.84], c: dk }); T.cyl(0.24, 0.37, 0.1, 14, { p: [0, 0.63, 0], s: [1.1, 1, 0.84], c: lt }); for (const y of [0.26, 0.57]) { T.cyl(0.415, 0.415, 0.05, 14, { p: [0, y, 0], s: [1.08, 1, 0.86], c: GOLD }); rivets(T, 14, 0.452, y); }
+  T.cyl(0.17, 0.17, 0.06, 14, { p: [0, 0.4, -0.34], r: [1.57, 0, 0], c: dk }); T.cyl(0.135, 0.135, 0.07, 14, { p: [0, 0.4, -0.345], r: [1.57, 0, 0], c: hot }); T.cyl(0.075, 0.075, 0.075, 10, { p: [0, 0.39, -0.347], r: [1.57, 0, 0], c: glow }); for (let i = -1; i <= 1; i++) T.box(0.022, 0.28, 0.03, { p: [i * 0.075, 0.4, -0.39], c: dk }); T.torus(0.165, 0.024, { p: [0, 0.4, -0.37], c: GOLD }, 6.283, 6, 18);
+  for (const s of [-1, 1]) { T.cyl(0.075, 0.095, 0.62, 9, { p: [s * 0.2, 0.72, 0.3], r: [0.14, 0, -s * 0.1], c: dk }); T.cyl(0.105, 0.085, 0.09, 9, { p: [s * 0.23, 1.04, 0.345], r: [0.14, 0, -s * 0.1], c: lt }); T.cyl(0.06, 0.06, 0.1, 8, { p: [s * 0.23, 1.06, 0.348], c: hot }); } kilt(T, tc, 0.02, 0.36, 0.36, 0.47); T.cyl(0.38, 0.38, 0.08, 14, { p: [0, 0.01, 0], s: [1, 1, 0.84], c: 0x4a2f22 });
+  H.cyl(0.175, 0.2, 0.34, 12, { p: [0, 0.12, -0.02], c: ir }); H.cyl(0.06, 0.175, 0.09, 12, { p: [0, 0.335, -0.02], c: lt }); H.cyl(0.205, 0.205, 0.045, 12, { p: [0, 0.235, -0.02], c: GOLD }); H.box(0.28, 0.035, 0.06, { p: [0, 0.15, -0.19], c: dk }); H.box(0.23, 0.02, 0.07, { p: [0, 0.15, -0.195], c: glow }); H.box(0.04, 0.3, 0.05, { p: [0, 0.08, -0.205], c: GOLD }); for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) H.box(0.02, 0.07, 0.02, { p: [s * (0.055 + i * 0.035), 0.03, -0.2 + i * 0.015], c: dk }); H.tube([[s * 0.17, 0.22, -0.02], [s * 0.34, 0.24, -0.03], [s * 0.42, 0.36, -0.07], [s * 0.4, 0.5, -0.12]], 0.042, { c: 0xe9dcc0 }, 10, 6); } rivets(H, 10, 0.2, 0.0, 1);
+  const arm = (u, f, s) => { u.sph(0.2, { p: [s * 0.02, 0.05, 0], s: [1.1, 0.85, 1.1], c: tc.main }, 10, 7); u.torus(0.19, 0.026, { p: [s * 0.02, 0.0, 0], r: [1.57, 0, 0], c: GOLD }, 6.283, 6, 16); u.cone(0.05, 0.2, 5, { p: [s * 0.1, 0.24, 0], r: [0, 0, -s * 0.4], c: lt }); u.cyl(0.11, 0.1, 0.36, 10, { p: [0, -0.2, 0], c: dk }); f.sph(0.12, { p: [0, 0, 0], c: lt }, 8, 6); f.cyl(0.12, 0.16, 0.3, 10, { p: [0, -0.18, 0], c: ir }); f.cyl(0.168, 0.168, 0.04, 10, { p: [0, -0.31, 0], c: GOLD }); f.box(0.25, 0.22, 0.26, { p: [0, -0.43, 0], c: lt }); for (let i = 0; i < 4; i++) f.box(0.27, 0.05, 0.05, { p: [0, -0.49, -0.1 + i * 0.066], c: ir }); }; arm(aL, fL, -1); arm(aR, fR, 1);
+  const leg = (u, l) => { u.cyl(0.14, 0.12, 0.36, 10, { p: [0, -0.18, 0], c: dk }); l.sph(0.13, { p: [0, 0, -0.03], c: GOLD }, 8, 6); l.cyl(0.13, 0.19, 0.3, 10, { p: [0, -0.18, 0], c: ir }); l.box(0.1, 0.24, 0.04, { p: [0, -0.18, -0.15], c: lt }); l.box(0.3, 0.12, 0.44, { p: [0, -0.37, -0.07], c: dk }); l.box(0.31, 0.05, 0.1, { p: [0, -0.35, -0.26], c: GOLD }); }; leg(uL, lL); leg(uR, lR);
+  return P.map((g) => g.build());
+}
 /** Original glen troll: living hillside with stone hide, moss mantle, antlers of root and an uprooted pine. */
 function trollParts(team) {
   const tc = TEAM[team], P = Array.from({ length: 10 }, () => new Geo()), [T, H, aL, fL, aR, fR, uL, lL, uR, lR] = P, sk = 0x6e7f7b, dk = 0x55625f, moss = 0x5d8a35, m2 = 0x8db24a, rock = 0x8a8c8c;
@@ -138,6 +150,7 @@ export function itemGeo(k) {
       for (const z of [-1.2, -1.0]) g.box(0.215, 0.185, 0.03, { p: [0.02, 0, z], c: GOLD }); for (const y of [-1, 1]) g.ico(0.04, 1, { p: [0.02, y * 0.09, -1.1], c: 0xc0452f, c2: 0xff9a70 }); break; }
     case 'spear': g.cyl(0.02, 0.022, 1.9, 6, { p: [0, 0, -0.35], r: [1.57, 0, 0], c: 0x8a6240 }); g.shape([[0, 0], [0.055, 0.1], [0, 0.34], [-0.055, 0.1]], 0.025, { p: [0, 0, -1.28], r: [-1.57, 0, 0], c: 0xb9c3d0, c2: 0xffffff }); g.cyl(0.03, 0.03, 0.08, 7, { p: [0, 0, -1.27], r: [1.57, 0, 0], c: GOLD }); break;
     case 'mclub': g.tube([[0, 0, 0.3], [0.03, 0, -0.4], [-0.02, 0, -1.0]], 0.07, { c: 0x7a5233 }, 10, 7); g.cyl(0.26, 0.12, 0.6, 9, { p: [-0.02, 0, -1.2], r: [-1.57, 0, 0], c: 0x6a4630 }); for (let i = 0; i < 9; i++) g.tube([[0, 0, -1.4], [Math.cos(i * 0.7) * 0.24, Math.sin(i * 0.7) * 0.24, -1.55], [Math.cos(i * 0.7) * 0.36, Math.sin(i * 0.7) * 0.36, -1.72]], 0.035, { c: 0x8a6240 }, 5, 5); g.ico(0.24, 1, { p: [0, 0.06, -1.3], s: [1.1, 0.7, 1], c: 0x5d8a35, c2: 0x8db24a }); break;
+    case 'imaul': g.cyl(0.05, 0.055, 1.5, 8, { p: [0, 0, -0.45], r: [1.57, 0, 0], c: 0x343945 }); g.box(0.34, 0.66, 0.34, { p: [0, 0, -1.2], c: 0x59606e, c2: 0x7d8798 }); for (const s of [-1, 1]) { g.box(0.4, 0.12, 0.4, { p: [0, s * 0.3, -1.2], c: 0x7d8798 }); g.box(0.42, 0.03, 0.42, { p: [0, s * 0.21, -1.2], c: GOLD }); } g.box(0.36, 0.12, 0.12, { p: [0, 0, -1.2], c: 0xff7a1e }); break;
     case 'gmaul': g.cyl(0.055, 0.06, 1.5, 8, { p: [0, 0, -0.45], r: [1.57, 0, 0], c: 0x6a4630 }); g.box(0.42, 0.62, 0.36, { p: [0, 0, -1.2], c: 0x7d8187, c2: 0xa6aaae }); for (const s of [-1, 1]) g.torus(0.1, 0.018, { p: [s * 0.22, 0, -1.2], r: [0, 1.57, 0], c: 0x8fe8ff }, 5.2, 5, 12); for (const y of [-0.2, 0.2]) g.box(0.46, 0.07, 0.4, { p: [0, y, -1.2], c: 0x4a2f22 }); break;
     case 'bow': case 'longbow': { const L = k === 'bow' ? 0.62 : 0.86, c = k === 'bow' ? 0x8a5a34 : 0xb07a3c; g.tube([[0, L, 0.2], [0, L * 0.8, 0.02], [0, 0.25, -0.06], [0, 0, -0.03], [0, -0.25, -0.06], [0, -L * 0.8, 0.02], [0, -L, 0.2]], 0.02, { c }, 22, 6); g.cyl(0.03, 0.03, 0.16, 8, { p: [0, 0, -0.035], c: k === 'bow' ? 0x4a2f22 : 0x2f6f9e }); g.cyl(0.004, 0.004, L * 2, 4, { p: [0, 0, 0.2], c: 0xf4f0e6 }); if (k !== 'bow') for (const s of [-1, 1]) g.cone(0.025, 0.1, 5, { p: [0, s * (L + 0.02), 0.22], r: [s < 0 ? Math.PI : 0, 0, 0], c: GOLD }); break; }
     case 'ballista': g.box(0.09, 0.1, 1.05, { p: [0, 0, -0.2], c: 0x6a4630 }); g.box(0.05, 0.03, 0.9, { p: [0, 0.065, -0.25], c: 0x3f3d49 }); g.tube([[-0.62, 0.02, -0.3], [-0.35, 0.02, -0.58], [0, 0.02, -0.64], [0.35, 0.02, -0.58], [0.62, 0.02, -0.3]], 0.035, { c: 0x8d97a5 }, 16, 7); g.tube([[-0.62, 0.03, -0.3], [0, 0.07, 0.05], [0.62, 0.03, -0.3]], 0.008, { c: 0xf4f0e6 }, 8, 4); g.cyl(0.022, 0.022, 0.8, 6, { p: [0, 0.1, -0.35], r: [1.57, 0, 0], c: 0x8a6240 }); g.cone(0.05, 0.2, 5, { p: [0, 0.1, -0.84], r: [-1.57, 0, 0], c: 0xe3eaf2 }); g.box(0.07, 0.2, 0.08, { p: [0, -0.12, 0.1], r: [0.3, 0, 0], c: 0x4a2f22 }); for (const s of [-1, 1]) g.torus(0.09, 0.018, { p: [s * 0.1, 0, 0.2], r: [0, 1.57, 0], c: GOLD }, 6.283, 5, 12); break;
@@ -158,8 +171,10 @@ export function itemGeo(k) {
 
 // ---------------------------------------------------------------- crowds (instanced)
 const ident = () => Array.from({ length: 10 }, () => new M4()); const cm = toon({ rim: 0.35 });
+/** A hound you can see through: what its own clan sees of the unseen Cù-Sìth. */
+let ghostM; const ghostMat = () => { if (!ghostM) { ghostM = toon({ rim: 1.1, emissive: 0x1c5a48 }); ghostM.transparent = true; ghostM.opacity = 0.42; } return ghostM; };
 class Batch {
-  constructor(scene, geo, cap, w = 1) { const a = (this.a = new THREE.InstancedMesh(geo, cm, cap)), o = (this.o = new THREE.InstancedMesh(geo, outlineMat(w), cap)); o.instanceMatrix = a.instanceMatrix; a.castShadow = true; a.receiveShadow = false; a.frustumCulled = o.frustumCulled = false; a.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(a, o); this.cap = cap; this.n = 0; a.count = o.count = 0; }
+  constructor(scene, geo, cap, w = 1, m = cm) { const a = (this.a = new THREE.InstancedMesh(geo, m, cap)), o = (this.o = new THREE.InstancedMesh(geo, outlineMat(w), cap)); o.instanceMatrix = a.instanceMatrix; a.castShadow = m === cm; a.receiveShadow = false; a.frustumCulled = o.frustumCulled = false; a.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(a); if (m === cm) scene.add(o); this.cap = cap; this.n = 0; a.count = o.count = 0; }
   push(m) { if (this.n < this.cap) m.toArray(this.a.instanceMatrix.array, this.n++ * 16); }
   flush() { this.a.count = this.o.count = this.n; this.a.visible = this.o.visible = this.n > 0; if (this.n) { this.a.instanceMatrix.clearUpdateRanges(); this.a.instanceMatrix.addUpdateRange(0, this.n * 16); this.a.instanceMatrix.needsUpdate = true; } this.n = 0; }
 }
@@ -167,18 +182,18 @@ const hand = new M4(), off = new M4(), pose = newPose(), mats = ident(), root = 
 export class Crowd {
   /** teams: the palette entries of the clans that will fight (see TEAM) */
   constructor(scene, teams = [0, 1]) {
-    this.first = teams[0]; this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w)));
+    this.first = teams[0]; this.golems = new Golems(scene); this.b = {}; const mk = (k, geos, cap, w, m) => (this.b[k] = geos.map((g) => new Batch(scene, g, cap, w, m))), ffa = teams[0] > 1;
     for (const t of teams) {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), 40); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), 30); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], 40);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
-      mk('h' + t, houndParts(t), 6, 1.2); mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
+      mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); if (ffa) { mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4); } mk('ram' + t, ramParts(t), 5, 1.2); mk('cat' + t, catParts(t), 5, 1.2);
     }
   }
   /** u: {type, team, x,y,z,yaw, spd, ph, at, st, id, die(0..1), climb} */
   draw(u, t) {
     const T = u.team + this.first, ty = u.type; qy.setFromEuler(e.set(u.die ? -u.die * 1.5 : 0, u.yaw, 0, 'YXZ'));
-    const S = ty === 8 ? SIZE : ty === 2 ? 4.15 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
+    const S = ty === 8 ? SIZE : ty === 2 ? 4.15 : ty === 9 ? 3.75 : ty === 3 ? 3.55 : ty === 4 ? 1.25 : 1 + ((u.id * 7) % 10) * 0.008; const sq = u.born < 1 ? 0.3 + 0.7 * u.born : 1; root.compose(v1.set(u.x, u.y + (u.die ? 0.15 * u.die : 0), u.z), qy, sc.setScalar(S * sq));
     const s = { spd: u.spd, ph: u.ph, t: t + u.id, seed: u.id % 7, anim: 0, at: u.at, climb: u.climb };
     if (ty <= 1 || ty === 7) {
       const ar = ty !== 0, v = (u.id >> 1) & 1; s.bowHeld = ar; if (u.st && ar) s.aim = 1; if (u.st && !ar) s.anim = [10, 3, 2][u.id % 3]; poseHuman(pose, s); if (!ar && !u.st) { pose.aR = 0.75 + pose.aR * 0.3; pose.eR = 0.75; pose.wr = 0; }
@@ -188,6 +203,7 @@ export class Crowd {
     } else if (ty === 2 || ty === 3) {
       s.anim = u.st; poseBrute(pose, s, ty === 3); const D = ty === 2 ? GIANT_D : TROLL_D; solve(D, pose, root, mats); const B = this.b[(ty === 2 ? 'g' : 't') + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
       weaponMat(mats, pose, D.la, off); this.b[(ty === 2 ? 'maul' : 'club') + T][0].push(off);
+    } else if (ty === 9) { s.anim = u.st; poseBrute(pose, s, false); solve(GIANT_D, pose, root, mats); const B = this.b['i' + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]); weaponMat(mats, pose, GIANT_D.la, off); this.b['imaul' + T][0].push(off);
     } else if (ty === 8) { s.anim = u.st; this.golems.draw(root, s, u.ball || 0, u.rang || 0); } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
   }
   flush() { this.golems.flush(); for (const k in this.b) for (const b of this.b[k]) b.flush(); }
@@ -262,4 +278,4 @@ export function merchant(scene, team, x, z, yaw) {
   return (t, dt) => { const s = { spd: 0, ph: 0, t, seed: team, anim: 0, at: 1 }; h.draw(x, 0.32, z, yaw + Math.sin(t * 0.5) * 0.2, s, dt, 0, 1.08); ap.matrix.copy(h.mats[0]); hm.matrix.copy(h.mats[1]); ap.matrixWorldNeedsUpdate = hm.matrixWorldNeedsUpdate = true; };
 }
 /** geometry for shop icons */
-export function siegeGeo(k) { if (k === 'golem') return [golemStill()]; if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : trollParts)(1); p[1].translate(0, k === 'giant' ? 0.7 : 0.66, 0); return [p[0], p[1]]; }
+export function siegeGeo(k) { if (k === 'golem') return [golemStill()]; if (k === 'ram') { const p = ramParts(1); return [p[0].clone(), p[1].clone().translate(0, 1.55, 0)]; } if (k === 'catapult') { const p = catParts(1); p[1].rotateX(0.9).translate(0, 0.95, 0.4); return [p[0], p[1]]; } if (k === 'hound') { const p = houndParts(1); return [p[1]]; } const p = (k === 'giant' ? giantParts : k === 'irongiant' ? ironParts : trollParts)(1); p[1].translate(0, k === 'troll' ? 0.66 : 0.7, 0); return [p[0], p[1]]; }

@@ -68,7 +68,17 @@ export const SIEGE = {
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
 };
-export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8 };
+/** What the merchant of a free for all sells instead: gold for the siege engines, iron for the Iron Giant, and a Cù-Sìth that hunts unseen. */
+export const SIEGE_FFA = {
+  ram: { ...SIEGE.ram, cost: { au: 100 } },
+  catapult: { ...SIEGE.catapult, cost: { au: 150 } },
+  irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
+  hound: { ...SIEGE.hound, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours. Frail: only troops can kill it.' },
+  troll: SIEGE.troll, giant: SIEGE.giant, golem: SIEGE.golem,
+};
+/** The Cù-Sìth of a free for all. Health and bite grow with the troops it hunts (age: share per minute after the fourth). It waits at this depth before a closed castle. */
+export const GHOST = { hp: 330, bite: 120, cleave: 0.6, reach: 2.8, cd: 0.7, sight: 26, lurk: -31, age: 0.05 };
+export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8, IRON: 9 };
 export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
@@ -79,6 +89,7 @@ export const UNITS = [
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
   { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },
   { hp: 13000, r: 2.2, h: 7.4, speed: 1.3, dmg: 190, cd: 7.5, range: 4, gate: 1150, splash: 7.5 },
+  { hp: 3400, r: 1.4, h: 5.8, speed: 2.3, dmg: 0, cd: 3.4, range: 3.2, gate: 260 },
 ];
 /** The golem is bigger than a doorway: near one that stands open it curls up (fold seconds), rolls through (speed), and unfolds. Anyone under it is flattened. */
 export const ROLL = { fold: 1, speed: 4.6, dmg: 70, r: 3.1, doors: [[-5.4, 9.4], [40.6, 55.4]] };
