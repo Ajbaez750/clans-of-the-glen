@@ -507,13 +507,14 @@ export class Game {
     if (k > N) return T.gates[1].hp > 0 ? k : T.gates[0].hp > 0 ? k - N : 0;
     return T.gates[0].hp > 0 ? k : 0;
   }
+  canAttackUnit(u, v) { return u.team !== v.team; }
   acquire(u) {
     const s = UNITS[u.type], uz = this.zone(u.x, u.z), ranged = u.type === ARCHER || u.type === GUARD, now = this.time;
     const guard = u.type === GUARD;
     const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && depthOf(u.team, v.x, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
     if (u.type === GIANT || u.type === RAM || u.type === CATAPULT || u.type === GOLEM) return null;
     // 1. locked on a high-health mob until it falls
-    if (u.tgt && u.tgt.kind === 'u' && u.tgt.hp > 0 && MON(u.tgt.type) && dist2(u, u.tgt) < 900) return u.tgt;
+    if (u.tgt && u.tgt.kind === 'u' && u.tgt.hp > 0 && this.canAttackUnit(u, u.tgt) && MON(u.tgt.type) && dist2(u, u.tgt) < 900) return u.tgt;
     // 2. a player who struck us
     if (u.foe && u.foe.alive && now - u.foeT < 6 && this.seePlayer(u, u.foe, uz, ranged) && dist2(u, u.foe.body) < (ranged ? 400 : 169)) return u.foe;
     let best = null, bd = 1e9, mon = null, md = 1e9, anyNear = false;
@@ -521,7 +522,7 @@ export class Game {
     for (const v of this.units) {
       if (v.team === u.team || v.hp <= 0) continue;
       const d = dist2(u, v); if (d > 1225) continue;
-      if (!seeU(v)) continue;
+      if (!this.canAttackUnit(u, v) || !seeU(v)) continue;
       if (v.type <= ARCHER) anyNear = true;
       const m = v.type === GIANT || v.type === TROLL || v.type === GOLEM;
       if (m && u.type <= ARCHER && d < 18 * 18 && d < md) { md = d; mon = v; }
@@ -590,7 +591,7 @@ export class Game {
   /** The closest enemy within the golem's reach. */
   crushable(u) {
     const z = this.zone(u.x, u.z); let best = null, bd = CRUSH.reach ** 2;
-    for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type !== GUARD && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
+    for (const v of this.units) if (this.canAttackUnit(u, v) && v.hp > 0 && v.type !== GUARD && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
     for (const q of this.players.values()) if (q.team !== u.team && q.alive && !(q.invuln > 0) && q.body.y < u.y + 5 && this.zone(q.body.x, q.body.z) === z) { const d = dist2(u, q.body); if (d < bd) { bd = d; best = q; } }
     return best;
   }

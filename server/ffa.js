@@ -100,7 +100,17 @@ export class FreeForAll extends Game {
   ghost(u) { return u.type === HOUND; }
   grown() { return 1 + GHOST.age * Math.max(0, this.time / 60 - 4); }
   addUnit(type, ...a) { const u = super.addUnit(type, ...a); if (type === HOUND) u.hp = u.max = GHOST.hp * this.grown(); return u; }
-  hurt(v, dmg, src, o) { if (v.kind === 'u' && this.ghost(v) && src.kind !== 'u') return; super.hurt(v, dmg, src, o); }
+  canAttackUnit(u, v) {
+    if (!super.canAttackUnit(u, v)) return false;
+    return v.type === GIANT || v.type === IRON || v.type === RAM || v.type === CATAPULT
+      ? u.team === v.dest : true;
+  }
+  hurt(v, dmg, src, o) {
+    // Also check splash damage and shots already in flight when a siege changes destination.
+    if (v.kind === 'u' && src.kind === 'u' && !this.canAttackUnit(src, v)) return;
+    if (v.kind === 'u' && this.ghost(v) && src.kind !== 'u') return;
+    super.hurt(v, dmg, src, o);
+  }
   acquire(u) {
     if (u.type === IRON) return null; if (u.type !== HOUND) return super.acquire(u);
     const z = this.zone(u.x, u.z); let best = null, bd = GHOST.sight ** 2;

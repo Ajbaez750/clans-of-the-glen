@@ -37,6 +37,25 @@ t('matches of both kinds can run side by side without disturbing each other', ()
 t('everything sent out keeps to the roads and passes the crossroads first, even to the castle next door', () => { for (const ty of [0, 1, 2, 3, 4, 5, 6, 8, 9]) for (const dest of [1, 2, 3]) { const { g } = setup(); for (const T of g.teams) for (const c of T.cannons) c.hp = 0; g.units = []; const u = g.addUnit(ty, 0, 0, 20, 0, dest); let near = 1e9, off = 0; run(g, 125, () => { const d = depthOf(sectorOf(u.x, u.z), u.x, u.z); if (near > 6) assert.equal(depthOf(0, u.x, u.z) > -86 ? sectorOf(u.x, u.z) : 0, 0); near = Math.min(near, Math.hypot(u.x, u.z)); if (d < -30) off = Math.max(off, Math.min(Math.abs(u.x), Math.abs(u.z))); }); assert.ok(near < 6, `type ${ty} to ${dest} came within ${near}`); assert.ok(off < 5, `type ${ty} strayed ${off}`); assert.equal(sectorOf(u.x, u.z), dest); } });
 t('survivors fight the enemies they meet on the road', () => { const { g } = setup(); const a = g.addUnit(0, 0, 0, 0, 0, 1), b = g.addUnit(0, 1, 0, 0, 0, 0); Object.assign(a, { x: 35, z: 0, meet: false }); Object.assign(b, { x: 45, z: 0, meet: true, wave: 9 }); assert.equal(g.acquire(a), b); assert.equal(g.acquire(b), a); });
 t('rams and catapults cost gold, the Iron Giant iron, and only in a free for all', () => { assert.deepEqual([SIEGE.ram.cost, SIEGE.catapult.cost, SIEGE.irongiant], [{ ru: 8 }, { ru: 10 }, undefined]); const { g, p } = setup(); put(p[0], points[0].shop.x, points[0].shop.z); for (const [k, c, v] of [['ram', 'au', 100], ['catapult', 'au', 150], ['irongiant', 'fe', 500]]) { p[0].ru = 99; p[0].au = p[0].fe = 0; p[0][c] = v - 1; assert.match(g.buy(1, k, 1), /Not enough/); p[0][c] = v; assert.equal(g.buy(1, k, 1), null); assert.deepEqual([p[0][c], p[0].ru], [0, 99]); } const d = new Game(1), q = d.addPlayer(1, 'a', 0); q.fe = 999; Object.assign(q.body, { x: points[0].shop.x, z: points[0].shop.z }); assert.match(d.buy(1, 'irongiant'), /Unknown/); });
+t('only the destination clan can use troops against incoming siege in both FFA modes', () => {
+  for (const playtest of [false, true]) for (const type of [UNIT.GIANT, UNIT.IRON, UNIT.RAM, UNIT.CATAPULT]) {
+    const { g } = setup(playtest);
+    const siege = g.addUnit(type, 0, 0, 20, 0, 1);
+    const troop = g.addUnit(UNIT.WARRIOR, 1, 1, 20, 0, 0);
+    Object.assign(troop, { x: siege.x + 1, z: siege.z });
+    assert.equal(g.acquire(troop), siege);
+    troop.tgt = siege;
+    siege.dest = 2;
+    assert.equal(g.acquire(troop), null);
+    g.hurt(siege, 50, troop);
+    assert.equal(siege.hp, siege.max);
+    const defender = g.addUnit(UNIT.ARCHER, 2, 2, 20, 0, 0);
+    Object.assign(defender, { x: siege.x + 2, z: siege.z });
+    assert.equal(g.acquire(troop), defender);
+    g.hurt(siege, 50, defender);
+    assert.ok(siege.hp < siege.max);
+  }
+});
 t('the Iron Giant breaks both gates and the throne', () => { const { g } = setup(); for (const T of g.teams) for (const c of T.cannons) c.hp = 0; g.addUnit(UNIT.IRON, 0, 0, 20, 0, 1); run(g, 400, () => {}); assert.equal(g.teams[1].gates[0].hp, 0); assert.ok(g.teams[1].out); });
 t('the Cu-Sith: players, kegs and cannons cannot touch it, troops can, and only its owner is told', () => {
   const { g, p } = setup(); const h = g.addUnit(UNIT.HOUND, 0, 0, 0, 0, 1), full = h.hp; h.x = 3; h.z = 0; put(p[1], 3, 1.2); p[1].yaw = 0; p[1].wep = 3; g.meleeHit(p[1]); assert.equal(h.hp, full); g.splash(p[1], 3, 0.5, 0, 6, 200, 'bomb'); assert.equal(h.hp, full); g.hurt(h, 50, g.teams[1].cannons[0]); assert.equal(h.hp, full); const w = g.addUnit(0, 1, 0, 0, 0, 0); w.x = 4; w.z = 0; assert.equal(g.acquire(w), h); g.hurt(h, 50, w); assert.equal(h.hp, full - 50);

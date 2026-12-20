@@ -55,6 +55,7 @@ A separate mode with its own map. Anything not listed here works as above.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
 - **Siege engines and monsters** are sent to a player of your choice, and like every troop they go by way of the crossroads, never straight across the grass. Rams cost 100 gold and catapults 150.
+- In both FFA modes, only units from the targeted clan can attack or damage incoming Fomorian Giants, Iron Giants, rams and catapults. Players and cannons keep their usual rules.
 - **The Iron Giant** (500 iron, only here) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **The Cù-Sìth** is different here, on trial: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can, and it is frail. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
 - **Cannons** have a shorter reach (46 m instead of 62), so none can fire on an isle or the road to it.
@@ -151,7 +152,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 51 shared rules and 26 Free for All rules
+npm test                     # 51 shared rules and 27 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```
