@@ -79,6 +79,13 @@ export const SIEGE_FFA = {
 /** The Cù-Sìth of a free for all. Health and bite grow with the troops it hunts (age: share per minute after the fourth). gate: what one bite does to a gate or throne. */
 export const GHOST = { hp: 220, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12, age: 0.05 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8, IRON: 9 };
+/** Temporary FFA merchant tab. Only these IDs can be ordered free, separate from the normal shop and bot price lists. */
+export const FFA_TEST_UNITS = {
+  ...Object.fromEntries(Object.entries(SIEGE_FFA).map(([item, o]) => ['free-' + item, { item, name: o.name, icon: item }])),
+  'free-warrior': { type: UNIT.WARRIOR, name: 'Warrior', icon: 'mwave' },
+  'free-archer': { type: UNIT.ARCHER, name: 'Archer', icon: 'bow' },
+  'free-pillar': { item: 'pillar', name: TEAMUP.pillar.name, icon: 'pillar' },
+};
 export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
