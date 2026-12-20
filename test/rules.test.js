@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { Game, DT } from '../server/game.js';
 import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
-import { UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
+import { MODES, modeId, teamCapacity, autoFill, canStart } from '../shared/modes.js';
+import { VERSUS_TEST_UNITS, UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
 import { K } from '../shared/physics.js';
 import { readUnit } from '../client/src/net.js';
 
@@ -89,6 +90,43 @@ t('the client gets live whole HP for every two-clan unit, including small hits o
         assert.deepEqual([v.id, v.type, v.team, v.hp, v.max], [u.id, u.type, u.team, Math.ceil(u.hp), u.max]);
       });
     }
+  }
+});
+t('Versus starts with one to four on each team, including uneven teams', () => {
+  assert.equal(teamCapacity('versus'), 4);
+  assert.equal(autoFill('versus'), false);
+  for (let red = 0; red <= 4; red++) for (let blue = 0; blue <= 4; blue++) {
+    const slots = [...Array(red).fill({ team: 0 }), ...Array(blue).fill({ team: 1 })];
+    assert.equal(canStart('versus', slots), red > 0 && blue > 0);
+  }
+});
+t('the four queues have distinct rules and old settings stay in regular modes', () => {
+  for (const key of ['1', '2', '3', '4', null, 'constructor']) assert.equal(modeId(key), 'versus');
+  assert.equal(modeId(undefined, true), 'ffa');
+  for (const key of ['versus', 'ffa', 'versus-test', 'ffa-test']) {
+    assert.equal(modeId(key), key);
+    assert.equal(MODES[key].playtest, key.endsWith('-test'));
+    assert.equal(teamCapacity(key), key.startsWith('ffa') ? 1 : 4);
+    assert.equal(autoFill(key), key !== 'versus');
+  }
+});
+t('Versus Playtest sends its nine unit types to the correct side for free and keeps normal shop prices', () => {
+  const types = { warrior: UNIT.WARRIOR, archer: UNIT.ARCHER, pillar: UNIT.GUARD, ram: UNIT.RAM, catapult: UNIT.CATAPULT,
+    hound: UNIT.HOUND, troll: UNIT.TROLL, giant: UNIT.GIANT, golem: UNIT.GOLEM };
+  assert.equal(Object.keys(VERSUS_TEST_UNITS).length, 9);
+  for (const [key, type] of Object.entries(types)) for (const team of [0, 1]) {
+    const g = new Game(4, { playtest: true }), a = g.addPlayer(1, 'A', team), shop = points[team].shop;
+    assert.equal(g.full().playtest, true);
+    put(a, shop.x, shop.z);
+    assert.match(g.buy(1, 'free-irongiant'), /Unknown/);
+    assert.match(g.buy(1, 'ram'), /Not enough/);
+    assert.equal(g.buy(1, 'free-' + key), null);
+    assert.equal(g.units.length, type === UNIT.GUARD ? 2 : 1);
+    for (const u of g.units) {
+      assert.equal(u.type, type); assert.equal(u.team, team);
+      if (type !== UNIT.GUARD) assert.equal(u.dest, 1 - team);
+    }
+    if (type === UNIT.HOUND) assert.equal(g.units[0].hp, UNITS[UNIT.HOUND].hp);
   }
 });
 console.log(n + ' rules hold');

@@ -7,7 +7,7 @@ import { FFA_TEST_UNITS, UNIT, SIEGE, SIEGE_FFA } from '../shared/items.js';
 import { readUnit } from '../client/src/net.js';
 
 let n = 0; const t = (name, f) => { f(); n++; console.log('  ok', name); };
-const setup = () => { const g = new FreeForAll(); const p = [0, 1, 2, 3].map((k) => g.addPlayer(k + 1, 'P' + k, k)); g.time = 1; g.nextWave = 1e9; g.gens.forEach((s) => (s.next = s.surgeAt = 1e9)); for (const q of p) { q.invuln = 0; q.lastQueued = 0; } return { g, p }; };
+const setup = (playtest = false) => { const g = new FreeForAll({ playtest }); const p = [0, 1, 2, 3].map((k) => g.addPlayer(k + 1, 'P' + k, k)); g.time = 1; g.nextWave = 1e9; g.gens.forEach((s) => (s.next = s.surgeAt = 1e9)); for (const q of p) { q.invuln = 0; q.lastQueued = 0; } return { g, p }; };
 const put = (p, x, z) => Object.assign(p.body, { x, y: 0, z, vx: 0, vy: 0, vz: 0 }), run = (g, s, each) => { for (let i = 0; i < s * 30; i++) { each?.(); g.step(); } };
 const fell = (g, k, by) => { for (const q of [...g.teams[k].gates, g.teams[k].throne]) g.hurt(q, 1e6, by); };
 
@@ -49,7 +49,7 @@ t('the temporary merchant tab fields every unit without spending from the player
     giant: UNIT.GIANT, golem: UNIT.GOLEM, warrior: UNIT.WARRIOR, archer: UNIT.ARCHER, pillar: UNIT.GUARD };
   assert.deepEqual(Object.keys(FFA_TEST_UNITS).sort(), Object.keys(orders).map((k) => 'free-' + k).sort());
   for (const [key, type] of Object.entries(orders)) {
-    const { g, p } = setup(), a = p[3], T = g.teams[3], shop = points[3].shop;
+    const { g, p } = setup(true), a = p[3], T = g.teams[3], shop = points[3].shop;
     put(a, shop.x, shop.z); g.waveNo = 3;
     for (const balance of [0, 12]) {
       const money = { fe: balance, au: balance, pe: balance, ru: balance };
@@ -68,16 +68,16 @@ t('the temporary merchant tab fields every unit without spending from the player
     }
   }
 });
-t('free orders are unavailable to bots and in every two-clan mode, even by item ID', () => {
-  for (const g of [new FreeForAll(), ...[1, 2, 3, 4].map((size) => new Game(size))]) {
-    const a = g.addPlayer(1, 'A', 0, g.map === 'ffa');
+t('regular matches and playtest bots reject every free order by item ID', () => {
+  for (const g of [new FreeForAll(), ...[1, 2, 3, 4].map((size) => new Game(size)), new Game(4, { playtest: true }), new FreeForAll({ playtest: true })]) {
+    const a = g.addPlayer(1, 'A', 0, g.playtest);
     put(a, points[0].shop.x, points[0].shop.z);
     for (const key of Object.keys(FFA_TEST_UNITS)) assert.match(g.buy(1, key, 1), /Unknown/);
     assert.equal(g.units.length, 0); assert.equal(g.teams[0].up.pillar, 0);
   }
 });
 t('free orders keep merchant, rival and force checks and cannot make other purchases free', () => {
-  const { g, p } = setup(), a = p[0];
+  const { g, p } = setup(true), a = p[0];
   assert.match(g.buy(1, 'free-golem', 2), /merchant/);
   put(a, points[0].shop.x, points[0].shop.z);
   a.alive = false; assert.match(g.buy(1, 'free-pillar'), /cannot buy/); a.alive = true;
@@ -97,7 +97,7 @@ t('free orders keep merchant, rival and force checks and cannot make other purch
   assert.match(g.buy(1, 'free-pillar'), /Fully upgraded/);
 });
 t('repeated free troops leave room for every clan’s next wave, guards and siege in one snapshot', () => {
-  const { g, p } = setup(); g.waveNo = 1;
+  const { g, p } = setup(true); g.waveNo = 1;
   for (const a of p) {
     const shop = points[a.team].shop, dest = (a.team + 1) % 4; put(a, shop.x, shop.z);
     for (let i = 0; i < 40; i++) assert.equal(g.buy(a.id, 'free-archer', dest), null);
