@@ -396,19 +396,15 @@ function unitBars(b) {
       scoreboard ??= $('top').getBoundingClientRect();
       if (x + w / 2 > scoreboard.left && x - w / 2 < scoreboard.right) y = Math.max(y, scoreboard.bottom + gap);
     }
-    labels.push({ u, big, w, h, gap, x, y });
+    labels.push({ u, big, w, h, gap, x, y, d });
   }
-  // Fill gaps from the bottom up so a row of troops doesn't turn into a staircase.
-  labels.sort((a, b) => b.y - a.y);
+  // Keep bars anchored to their units. Nearby units get first choice of screen space.
+  labels.sort((a, b) => a.d - b.d);
   for (const a of labels) {
     const { u, big, w, h, x } = a;
-    for (const prev of placed) {
-      if (prev.y + prev.h <= a.y - a.gap) break;
-      if (Math.abs(x - prev.x) < (w + prev.w) / 2 + 5) a.y = Math.min(a.y, prev.y - prev.gap - h);
-    }
-    let i = placed.length;
-    while (i && placed[i - 1].y + placed[i - 1].h < a.y + h) i--;
-    placed.splice(i, 0, a);
+    if (placed.some(prev => Math.abs(x - prev.x) < (w + prev.w) / 2 + 5 &&
+      prev.y + prev.h > a.y - a.gap && a.y + h > prev.y - prev.gap)) continue;
+    placed.push(a);
     bar(x, a.y, w, h, u.hp / u.max, css(u.team));
     text(u.hpText, x, a.y + h / 2 + 4, big ? '700 14px Alegreya' : '700 12px Alegreya', '#fff', 3);
     if (big) text(unitNames[u.type], x, a.y - 6, '700 14px Alegreya', '#fff');
