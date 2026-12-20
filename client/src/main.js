@@ -71,8 +71,8 @@ const tut = new Tutorial({ get S() { return S; }, get ui() { return ui; }, play:
 function act(a, v) {
   initAudio(); play('coin', null, 0.5); const nm = $('nm'); if (nm) net.send({ t: 'name', name: nm.value });
   switch (a) {
-    case 'mode': ui.mode = v === 'ffa' ? v : +v; save('mode', v); ui.home(); break;
-    case 'quick': net.send({ t: 'quick', size: +ui.mode || 1, ffa: ui.mode === 'ffa' }); break; case 'create': net.send({ t: 'create', size: +ui.mode || 1, ffa: ui.mode === 'ffa', pub: false }); break;
+    case 'mode': ui.mode = v; save('mode', v); ui.home(); break;
+    case 'quick': case 'create': net.send({ t: a, mode: ui.mode }); break;
     case 'join': { const c = $('code').value.trim(); if (c.length !== 4) ui.err('Match codes have four letters.'); else net.send({ t: 'join', code: c }); break; } case 'joinroom': net.send({ t: 'join', code: v }); break;
     case 'team': net.send({ t: 'team', team: +v }); break; case 'addbot': net.send({ t: 'bot', team: +v }); break; case 'rmbot': net.send({ t: 'bot', rm: +v }); break; case 'fill': net.send({ t: 'bot', fill: 1 }); break; case 'start': net.send({ t: 'start' }); break;
     case 'leave': case 'quit': net.send({ t: 'leave' }); ui.close(); endMatch(); break; case 'lobby': net.send({ t: 'lobby' }); ui.close(); break;
@@ -96,7 +96,7 @@ function msg(o) {
   }
 }
 function startMatch(o) {
-  endMatch(); enter(o.ffa ? 'ffa' : 'duel'); Object.assign(S, fresh()); if (FFA) S.winter = 0; $('hud').classList.remove('spec'); S.on = true; S.you = o.you; S.size = o.size; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.surge = o.surge; S.sword = { st: o.sword[0], x: o.sword[1], z: o.sword[2] || 0, t: -99 }; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
+  endMatch(); enter(o.ffa ? 'ffa' : 'duel'); Object.assign(S, fresh()); if (FFA) S.winter = 0; $('hud').classList.remove('spec'); S.on = true; S.you = o.you; S.size = o.size; S.playtest = o.playtest; S.max = o.max; S.g = o.max.map((m) => m.slice()); S.surge = o.surge; S.sword = { st: o.sword[0], x: o.sword[1], z: o.sword[2] || 0, t: -99 }; C.forEach((c, i) => (c.chest.want = o.lid[i])); S.time = o.time;
   for (const p of o.props) addProp(p); for (const p of o.pickups) addPick(p); for (const c of C) { for (const g of c.gates) { g.mesh.visible = true; g.open = g.want = 0; g.hit = -9; } c.throne.visible = true; for (const k of c.cannons) { k.dead = false; k.recoil = k.pitch = 0; k.aimed = -99; k.root.rotation.z = 0; k.piv.rotation.x = 0.12; k.mat.color.set(0xffffff); } } W.uWinter.value = 0; W.sky.material.uniforms.uW.value = 0;
   S.surge.forEach((u, i) => (W.isle[i].on = !!u)); ui.game(S); tut.begin(); initAudio(); play('pipes'); lock();
 }

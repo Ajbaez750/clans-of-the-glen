@@ -1,6 +1,7 @@
 import { TEAM, pal } from './toon.js';
 import { FFA } from '../../shared/map.js';
-import { WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, SIEGE_FFA, FFA_TEST_UNITS, CUR } from '../../shared/items.js';
+import { MODES, modeId, canStart } from '../../shared/modes.js';
+import { WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, SIEGE_FFA, FFA_TEST_UNITS, VERSUS_TEST_UNITS, CUR } from '../../shared/items.js';
 const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ic = (c) => `<i class="ic ${c}"></i>`, clock = (t) => { t = Math.max(0, Math.floor(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 export { esc, clock };
@@ -11,7 +12,7 @@ const shipment = (id) => FFA && id !== 'free-pillar' && (SIEGE_FFA[id] || FFA_TE
 
 export class UI {
   constructor(app) {
-    this.app = app; this.icons = {}; this.mode = load('mode') === 'ffa' ? 'ffa' : +(load('mode') || 1); this.tab = 'gear';
+    this.app = app; this.icons = {}; this.mode = modeId(load('mode')); this.tab = 'gear';
     $('hud').innerHTML = `<div id="top"></div>
     <canvas id="map" width="336" height="472"></canvas><div id="feed"></div><div id="alert" role="alert"></div><div id="toast"></div><div id="prompt"></div><div id="cross"></div><div id="tut" role="status" hidden></div>
     <div id="chat"></div><input id="chatin" type="text" maxlength="120" hidden placeholder="Message everyone (start with / for team only)">
@@ -35,22 +36,31 @@ export class UI {
   // ------------------------------------------------ menus
   home(rooms, online) {
     this.view = 'home'; const m = $('menu'); m.hidden = false; $('hud').hidden = true;
-    if (!m.querySelector('.home')) m.innerHTML = `<div class="home"><h1>Clans of<br>the Glen</h1><p class="sub">Two clans, one Highland glen. March your warriors across it, win the favour of the old powers on the isles, and bring down the other throne.</p>
+    if (!m.querySelector('.home')) m.innerHTML = `<div class="home"><h1>Clans of<br>the Glen</h1><p class="sub">Lead your clan across the glen. Break the enemy gates, defend your castle and be the last throne standing.</p>
       <div><label for="nm">Your name</label><input id="nm" type="text" maxlength="16" autocomplete="off" value="${esc(load('name') || '')}" placeholder="Wanderer"></div>
-      <div class="modes" role="group" aria-label="Game mode">${[1, 2, 3, 4].map((n) => `<button data-act="mode" data-v="${n}">${n}v${n}</button>`).join('')}<button class="ffa" data-act="mode" data-v="ffa">Free for all<small>Four players, four castles, last throne standing</small></button></div>
+      <div class="modes" role="group" aria-label="Game mode">
+        <button data-act="mode" data-v="versus">Versus<small>1–4 players per team</small></button>
+        <button data-act="mode" data-v="ffa">Free for All<small>Four rival castles</small></button>
+        <button class="trial-mode" data-act="mode" data-v="versus-test">Versus Playtest<small>Full teams · Free units</small></button>
+        <button class="trial-mode" data-act="mode" data-v="ffa-test">FFA Playtest<small>Four castles · Free units</small></button>
+      </div>
       <div class="row"><button class="go" data-act="quick">Find a match</button><button data-act="create">Create private match</button><button data-act="help">How to play</button><button data-act="settings">Settings</button></div>
       <div class="row"><input id="code" type="text" maxlength="4" placeholder="Match code" style="width:140px;text-transform:uppercase" aria-label="Match code" autocomplete="off"><button data-act="join">Join by code</button></div><div class="err" role="alert"></div><div class="rooms panel" hidden></div></div>`;
     for (const b of m.querySelectorAll('[data-act=mode]')) b.setAttribute('aria-pressed', b.dataset.v === String(this.mode));
-    if (rooms) { const r = m.querySelector('.rooms'); r.hidden = !rooms.length; r.innerHTML = rooms.map((o) => `<div class="r"><span><b>${o.ffa ? 'Free for all' : `${o.size}v${o.size}`}</b> hosted by ${esc(o.host || 'someone')}, ${o.n} waiting</span><button data-act="joinroom" data-v="${o.code}">Join</button></div>`).join(''); }
+    if (rooms) { const r = m.querySelector('.rooms'); r.hidden = !rooms.length; r.innerHTML = rooms.map((o) => `<div class="r"><span><b>${MODES[o.mode].name}</b> hosted by ${esc(o.host || 'someone')}, ${o.n} waiting</span><button data-act="joinroom" data-v="${o.code}">Join</button></div>`).join(''); }
   }
   err(t) { const e = document.querySelector('#menu .err'); if (e) e.textContent = t; }
   lobby(r) {
     this.view = 'lobby'; $('hud').hidden = true; $('menu').hidden = false; const T = r.ffa ? [0, 1, 2, 3] : [0, 1], k = r.ffa ? 2 : 0, host = r.host === r.you, full = T.every((t) => r.slots.filter((s) => s.team === t).length === r.size), me = r.slots.find((s) => s.id === r.you);
-    const team = (t) => { const s = r.slots.filter((q) => q.team === t); let h = `<div class="team t${t + k}"><h3>${TEAM[t + k].name} ${r.ffa ? 'Castle' : 'Clan'}${me && me.team !== t && s.length < r.size ? `<button data-act="team" data-v="${t}">Join</button>` : ''}</h3>`; for (const q of s) h += `<div class="slot ${q.id === r.you ? 'me' : ''}"><b>${esc(q.name)}</b><small>${q.bot ? 'Bot' : q.id === r.host ? 'Host' : ''}</small>${q.bot && host ? `<button data-act="rmbot" data-v="${q.id}" aria-label="Remove ${esc(q.name)}">Remove</button>` : ''}</div>`; for (let i = s.length; i < r.size; i++) h += `<div class="slot empty"><b>Open place</b>${host ? `<button data-act="addbot" data-v="${t}">Add bot</button>` : ''}</div>`; return h + '</div>'; };
-    $('menu').innerHTML = `<div class="lobby"><div class="in panel"><div class="top"><div><h2>${r.ffa ? 'Free for all' : `${r.size}v${r.size}`} muster</h2><p>${r.ffa ? 'Four castles, always. Bots take any that are empty when the war starts. ' : ''}${r.pub ? 'Anyone can find this match.' : 'Private. Friends join with the code.'}</p></div><div class="row"><span>Match code</span><button class="code" data-act="copy" title="Copy code">${r.code}</button></div></div><div class="teams ${r.ffa ? 'four' : ''}">${T.map(team).join('')}</div>
-      <div class="row"><button data-act="leave">Leave</button><span class="grow"></span>${host ? `${full ? '' : '<button data-act="fill">Fill with bots</button>'}<button class="go" data-act="start" ${full || r.ffa ? '' : 'disabled'}>Start the war</button>` : '<b>Waiting for the host to start</b>'}</div></div></div>`;
+    const ready = canStart(r.mode, r.slots), mode = MODES[r.mode];
+    const hint = r.ffa ? 'Bots take any empty castles at the start.' : mode.playtest
+      ? 'Bots fill both teams to four at the start.'
+      : ready ? 'Each team can have one to four players. You can start now.' : 'Each team needs at least one player. Add a bot or invite a friend.';
+    const team = (t) => { const s = r.slots.filter((q) => q.team === t); let h = `<div class="team t${t + k}"><h3>${TEAM[t + k].name} ${r.ffa ? 'Castle' : `Clan · ${s.length}/${r.size}`}${me && me.team !== t && s.length < r.size ? `<button data-act="team" data-v="${t}">Join</button>` : ''}</h3>`; for (const q of s) h += `<div class="slot ${q.id === r.you ? 'me' : ''}"><b>${esc(q.name)}</b><small>${q.bot ? 'Bot' : q.id === r.host ? 'Host' : ''}</small>${q.bot && host ? `<button data-act="rmbot" data-v="${q.id}" aria-label="Remove ${esc(q.name)}">Remove</button>` : ''}</div>`; for (let i = s.length; i < r.size; i++) h += `<div class="slot empty"><b>Open place</b>${host ? `<button data-act="addbot" data-v="${t}">Add bot</button>` : ''}</div>`; return h + '</div>'; };
+    $('menu').innerHTML = `<div class="lobby"><div class="in panel"><div class="top"><div><h2>${mode.name}</h2><p>${hint}${mode.playtest ? ' Free units at the merchant.' : ''}</p><p>${r.pub ? 'Anyone can find this match.' : 'Private. Friends join with the code.'}</p></div><div class="row"><span>Match code</span><button class="code" data-act="copy" title="Copy code">${r.code}</button></div></div><div class="teams ${r.ffa ? 'four' : ''}">${T.map(team).join('')}</div>
+      <div class="row"><button data-act="leave">Leave</button><span class="grow"></span>${host ? `${full ? '' : '<button data-act="fill">Fill with bots</button>'}<button class="go" data-act="start" ${ready ? '' : 'disabled'}>Start the war</button>` : '<b>Waiting for the host to start</b>'}</div></div></div>`;
   }
-  game(S) { this.top(FFA); $('map').classList.toggle('sq', FFA); $('feed').classList.toggle('sq', FFA); $('chatin').placeholder = FFA ? 'Message everyone' : 'Message everyone (start with / for team only)'; this.pick = null; this.view = 'game'; $('menu').hidden = true; $('hud').hidden = false; this.close(); $('feed').innerHTML = $('alert').innerHTML = $('chat').innerHTML = ''; }
+  game(S) { this.top(FFA); $('clock').classList.toggle('testing', S.playtest); $('map').classList.toggle('sq', FFA); $('feed').classList.toggle('sq', FFA); $('chatin').placeholder = FFA ? 'Message everyone' : 'Message everyone (start with / for team only)'; this.pick = null; this.view = 'game'; $('menu').hidden = true; $('hud').hidden = false; this.close(); $('feed').innerHTML = $('alert').innerHTML = $('chat').innerHTML = ''; }
   // ------------------------------------------------ hud
   hud(S) {
     const me = S.me, inv = S.inv; $('clock').firstChild.textContent = S.time < 0 ? Math.ceil(-S.time) : clock(S.time); $('clock').lastChild.textContent = S.time < 0 ? 'to battle' : `wave in ${Math.ceil(30 - (S.time % 30))}s`;
@@ -85,7 +95,7 @@ export class UI {
   }
   close() { if (this.open === 'chest') this.app.net.send({ t: 'chest', open: 0 }); this.open = null; $('modal').hidden = true; $('modal').innerHTML = ''; }
   shop() {
-    if (!FFA && this.tab === 'free') this.tab = 'gear';
+    if (!this.app.S.playtest && this.tab === 'free') this.tab = 'gear';
     const S = this.app.S, inv = S.inv, T = S.team, box = T.chest || {}, purse = Object.fromEntries(Object.keys(CUR).map((c) => [c, inv[c] + (box[c] || 0)])); const old = document.querySelector('.goods'), sc = old && this.lt === this.tab ? old.scrollTop : 0; this.lt = this.tab;
     const price = (c) => Object.entries(c).map(([k, v]) => `<span title="${CUR[k].name}">${ic(k)}${v}</span>`).join(''), can = (c) => Object.entries(c).every(([k, v]) => purse[k] >= v);
     const card = (id, o, cost, note = '', cls = '', off = false) => `<button class="g ${cls} ${!off && cost && !can(cost) ? 'poor' : ''}" data-buy="${id}" ${off ? 'disabled' : ''}><img alt="" src="${this.icons[o.icon || id] || ''}"><div><b>${o.name}</b><p>${o.desc || ''}</p></div><div class="pr">${off ? '' : cost ? price(cost) : '<span class="free-price">Free</span>'}<em>${note}</em></div></button>`;
@@ -95,19 +105,19 @@ export class UI {
     const up = (ks) => ks.map((k) => { const o = TEAMUP[k], l = T.up[k], mx = l >= o.cost.length; return card(k, mx || !o.levels ? o : { ...o, desc: o.levels[l] }, mx ? null : { [o.cur]: o.cost[l] }, mx ? 'Complete' : `Level ${l} of ${o.cost.length}`, mx ? 'own' : '', mx); }).join('');
     if (this.tab === 'team') h = up(['armor', 'damage', 'hearth', 'pillar', 'forge']); if (this.tab === 'minions') h = up(FFA ? ['mdmg', 'mhp'] : ['mdmg', 'mhp', 'mwave']);
     if (this.tab === 'siege') h = Object.entries(FFA ? SIEGE_FFA : SIEGE).map(([k, o]) => card(k, o, o.cost, FFA ? 'Choose who to send it to' : o.monster ? 'Alerts the enemy' : '')).join('');
-    if (FFA && this.tab === 'free') {
+    if (S.playtest && this.tab === 'free') {
       const level = T.up.pillar, max = TEAMUP.pillar.cost.length;
-      h = `<div class="trial-note"><b>Temporary testing</b>Up to five monsters and siege engines combined.<span class="say" role="status">${esc($('toast').textContent)}</span></div>`;
-      h += Object.entries(FFA_TEST_UNITS).map(([id, o]) => {
+      h = `<div class="trial-note"><b>Playtest</b>Up to five monsters and siege engines combined.<span class="say" role="status">${esc($('toast').textContent)}</span></div>`;
+      h += Object.entries(FFA ? FFA_TEST_UNITS : VERSUS_TEST_UNITS).map(([id, o]) => {
         const guard = o.item === 'pillar', full = guard && level >= max;
-        const note = guard ? (full ? 'Fully upgraded' : `+1 per tower · ${level}/${max}`) : 'Choose rival';
+        const note = guard ? (full ? 'Fully upgraded' : `+1 per tower · ${level}/${max}`) : FFA ? 'Choose rival' : 'Send now';
         return card(id, o, null, note, 'trial', full);
       }).join('');
     }
     const pick = this.pick && shipment(this.pick);
     if (pick) h = this.targets(S, pick, !pick.cost || can(pick.cost));
     const tabs = { gear: 'Arms and armor', tactics: 'Tactics', team: 'Team blessings', minions: 'Minions', siege: 'Siege and monsters' };
-    if (FFA) tabs.free = 'Free units';
+    if (S.playtest) tabs.free = 'Free units';
     this.show('shop', `<div class="shop panel"><div class="hd"><h2>The merchant</h2>${Object.keys(purse).map((c) => `<div class="c" title="${CUR[c].name}: ${inv[c]} on you, ${box[c] || 0} in the clan chest">${ic(c)}<span>${purse[c]}</span>${box[c] ? `<small>${box[c]} in chest</small>` : ''}</div>`).join('')}<button data-act="close">Close</button></div><div class="tabs" role="tablist">${Object.entries(tabs).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k === this.tab}">${v}</button>`).join('')}</div><div class="goods ${pick ? 'pick' : ''}">${h}</div></div>`);
     const n = document.querySelector('.goods'); if (n) n.scrollTop = sc;
   }
@@ -117,7 +127,7 @@ export class UI {
     return `<div class="send"><img alt="" src="${this.icons[o.icon || this.pick] || ''}"><h3>Send the ${o.name} to</h3><p>${can ? 'It goes by way of the crossroads, then on to the castle you choose.' : 'You cannot afford this yet.'}</p><div class="who">${L.map((p) => `<button data-to="${p.team}" style="--c:${css(p.team)}"><b>${esc(p.name)}</b><small>${st(p.team, 0, 'Front gate')}, ${st(p.team, 1, 'throne gate').toLowerCase()}</small></button>`).join('')}</div><button data-to="no">Back</button></div>`;
   }
   help() { const k = (a, b) => `<div>${a.split(' ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</div><div>${b}</div>`; this.show('help', `<div class="box panel"><h2>How to play</h2><p style="margin-bottom:14px">Break the enemy's front gate, then the throne room gate, then the throne. Minions march on their own; you decide where the war turns.</p><div class="keys">${k('W A S D', 'Move')}${k('Shift', 'Sprint (uses stamina)')}${k('Space', 'Jump')}${k('Left-click', 'Attack or use item. With a blade, <b>F</b> is a heavy strike')}${k('Right-click', 'Raise shield. Raise it just before a blow lands to parry and stun. With Excalibur: leap')}${k('1 - 7', 'Choose weapon, bow, pickaxe, powder keg, barricade, ladder, haggis (or mouse wheel). Press Esc to put them in your own order')}${k('E', 'Trade at your merchant, open the clan chest, or hold to pull Excalibur')}${k('Tab', 'Scoreboard')}${k('Enter', 'Chat')}${k('Esc', 'Release mouse and menu')}</div>
-    <p><b>Iron and gold</b> pile up at your forge; stand in the ring to collect them, then spend them or bank them. <b>Kelpie Pearls</b> (west isle, one every 30 seconds) buy blessings, minion upgrades and a better forge, which in time makes pearls and runes itself. <b>Cailleach Runes</b> (east isle, one every 45 seconds from 10:00) buy rams, catapults and monsters. <b>Excalibur</b> rises in a stone on the cross road at 30:00: hold E for 10 seconds without being hurt to pull it. Now and then an isle surges without warning. You carry all four yourself, so bank them in the clan chest beside the merchant: if you die, they are lost. The merchant can spend straight from the chest.</p><p style="margin:10px 0 18px">Cannons shoot minions first, unless you hurt an enemy player within their range: then they turn on you and stay on you until you die or get away; the back pair's shots also burst. They only turn through the half-circle in front of them, so get behind one and it cannot hit you. Cross the bridge without warriors beside you and they will shoot you. When you fall, you lose all your gear except the pickaxe. Whoever struck you down takes your iron, gold, pearls and runes; killed by anything else, you drop them in a bag.</p><p style="margin:10px 0 18px"><b>Free for all:</b> four castles, one player each, and the last throne standing wins. Each wave is 9 warriors and 3 archers. They fight for the middle, then the survivors split up: 3 warriors and 1 archer were meant for each rival. Two isles grow pearls and two grow runes (from 5:00), and both isles of a kind surge together. You choose which player to send a siege engine or monster to. Rams and catapults cost gold, the Iron Giant 500 iron, and the Cù-Sìth hunts troops unseen: rival players can neither see nor hurt it. Everything you send passes through the crossroads first. For temporary testing, the merchant’s <b>Free units</b> tab lets you try every unit without spending resources.</p><button data-act="close">Close</button></div>`); }
+    <p><b>Iron and gold</b> pile up at your forge; stand in the ring to collect them, then spend them or bank them. <b>Kelpie Pearls</b> (west isle, one every 30 seconds) buy blessings, minion upgrades and a better forge, which in time makes pearls and runes itself. <b>Cailleach Runes</b> (east isle, one every 45 seconds from 10:00) buy rams, catapults and monsters. <b>Excalibur</b> rises in a stone on the cross road at 30:00: hold E for 10 seconds without being hurt to pull it. Now and then an isle surges without warning. You carry all four yourself, so bank them in the clan chest beside the merchant: if you die, they are lost. The merchant can spend straight from the chest.</p><p style="margin:10px 0 18px">Cannons shoot minions first, unless you hurt an enemy player within their range: then they turn on you and stay on you until you die or get away; the back pair's shots also burst. They only turn through the half-circle in front of them, so get behind one and it cannot hit you. Cross the bridge without warriors beside you and they will shoot you. When you fall, you lose all your gear except the pickaxe. Whoever struck you down takes your iron, gold, pearls and runes; killed by anything else, you drop them in a bag.</p><p style="margin:10px 0 18px"><b>Free for all:</b> four castles, one player each, and the last throne standing wins. Each wave is 9 warriors and 3 archers. They fight for the middle, then the survivors split up: 3 warriors and 1 archer were meant for each rival. Two isles grow pearls and two grow runes (from 5:00), and both isles of a kind surge together. You choose which player to send a siege engine or monster to. Rams and catapults cost gold, the Iron Giant 500 iron, and the Cù-Sìth hunts troops unseen: rival players can neither see nor hurt it. Everything you send passes through the crossroads first.</p><p style="margin-bottom:18px"><b>Versus</b> allows one to four players per clan. Teams can be uneven. In <b>Versus Playtest</b>, bots fill both teams to four. Both playtest modes have a <b>Free units</b> tab at the merchant.</p><button data-act="close">Close</button></div>`); }
   /** Reorder the hotbar: drag one slot onto another, or pick two slots in turn (touch and keyboard). */
   hotbar(focus = -1) {
     const box = $('hb'), o = this.app.opt, inv = this.app.S?.inv || { wep: 0 }; if (!box) return; let from = -1, drag = null;
