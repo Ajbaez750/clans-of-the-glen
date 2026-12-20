@@ -73,11 +73,11 @@ export const SIEGE_FFA = {
   ram: { ...SIEGE.ram, cost: { au: 100 } },
   catapult: { ...SIEGE.catapult, cost: { au: 150 } },
   irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
-  hound: { ...SIEGE.hound, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours. Frail: only troops can kill it.' },
+  hound: { ...SIEGE.hound, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Frail: only troops can kill it.' },
   troll: SIEGE.troll, giant: SIEGE.giant, golem: SIEGE.golem,
 };
-/** The Cù-Sìth of a free for all. Health and bite grow with the troops it hunts (age: share per minute after the fourth). It waits at this depth before a closed castle. */
-export const GHOST = { hp: 330, bite: 120, cleave: 0.6, reach: 2.8, cd: 0.7, sight: 26, lurk: -31, age: 0.05 };
+/** The Cù-Sìth of a free for all. Health and bite grow with the troops it hunts (age: share per minute after the fourth). gate: what one bite does to a gate or throne. */
+export const GHOST = { hp: 220, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12, age: 0.05 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8, IRON: 9 };
 export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },

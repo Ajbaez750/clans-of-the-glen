@@ -84,14 +84,12 @@ export class FreeForAll extends Game {
     const de = depthOf(u.dest, u.x, u.z), le = Math.abs(acrossOf(u.dest, u.x, u.z));
     if (t !== u.dest && !(de > -94 && le < 5)) return toWorld(t, small * Math.min(1, (d + 88) / 12), Math.max(-88, d - 8));
     if (u.type === CATAPULT && de > -46 && le < 9) return null;
-    if (u.type === HOUND && this.teams[u.dest].gates[0].hp > 0 && de > GHOST.lurk - 2) return de > GHOST.lurk + 2 || le > 4 ? toWorld(u.dest, small, GHOST.lurk) : null; // lies in wait for the next wave
     return toWorld(u.dest, small, Math.max(-80, de + (le > 4 ? 4 : 8)));
   }
   structTarget(u) {
     if (u.meet || this.teams[u.dest].out || sectorOf(u.x, u.z) !== u.dest) return null;
     const E = this.teams[u.dest], d = depthOf(u.dest, u.x, u.z), ax = Math.abs(acrossOf(u.dest, u.x, u.z)), s = UNITS[u.type];
     if (u.type === CATAPULT) { const g = E.gates.find((g) => g.hp > 0); return d > -47 && ax < 10 && g ? g : null; }
-    if (u.type === HOUND && d < 48) return null; // it hunts troops, not timber
     const inside = d > 5, reach = s.r + (u.type === ARCHER ? 9 : u.type === WARRIOR ? 2.6 : s.range);
     if (E.gates[0].hp > 0 && !inside) return ax < 8 && 1.6 - d < reach && d < 2 ? E.gates[0] : null;
     if (E.gates[1].hp > 0) return inside && ax < 8 && 48.3 - d < reach ? E.gates[1] : null;
@@ -106,12 +104,13 @@ export class FreeForAll extends Game {
   acquire(u) {
     if (u.type === IRON) return null; if (u.type !== HOUND) return super.acquire(u);
     const z = this.zone(u.x, u.z); let best = null, bd = GHOST.sight ** 2;
-    for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.zone(v.x, v.z) === z && !(this.teams[u.dest].gates[0].hp > 0 && sectorOf(v.x, v.z) === u.dest && depthOf(u.dest, v.x, v.z) > -22)) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
+    for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
     return best;
   }
   unitAttack(u, t, s) { super.unitAttack(u, t, s); if (u.type === HOUND) u.cd = GHOST.cd; }
   unitHit(u, t) {
     if (u.type === IRON) { if (u.hp > 0 && t.hp > 0) { this.hurt(t, UNITS[IRON].gate * u.sap, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: 'giant' }); } return; }
+    if (u.type === HOUND && (t.kind === 'gate' || t.kind === 'throne')) { if (u.hp > 0 && t.hp > 0) this.hurt(t, GHOST.gate * u.sap, u); return; }
     if (u.type !== HOUND || t.kind !== 'u') return super.unitHit(u, t);
     if (u.hp <= 0 || t.hp <= 0 || dist2(u, t) > 25) return; const bite = GHOST.bite * this.grown();
     for (const v of this.units) if (v !== t && v.team !== u.team && v.hp > 0 && v.type <= ARCHER && dist2(v, t) < GHOST.reach ** 2) this.hurt(v, bite * GHOST.cleave, u);
