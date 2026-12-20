@@ -34,6 +34,7 @@ npm start        # http://localhost:3000
 ## Rules
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
+- **Live health** appears above nearby units in every mode. Warriors, archers and tower guards show their remaining HP. Monsters, battering rams and catapults show current and maximum HP. A rival's invisible Cù-Sìth stays hidden in Free for All.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
@@ -54,6 +55,7 @@ npm start        # http://localhost:3000
 
 A separate mode with its own map. Anything not listed here works as above.
 
+- **Temporary testing.** Press **E** at your merchant and open **Free units**. Pick a warrior, archer, monster, battering ram or catapult and choose a rival. Gate-tower archers add one defender to each of your towers per level. These orders cost nothing. The regular shop and bots still use normal prices. Paid and free monsters and siege engines share the limit of five per castle.
 - Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.

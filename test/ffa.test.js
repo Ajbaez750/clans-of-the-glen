@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { FreeForAll, CENTRE } from '../server/ffa.js';
 import { Game } from '../server/game.js';
 import { toWorld, depthOf, acrossOf, sectorOf, points, ISLES, SWORDS, zoneOf } from '../shared/map.js';
-import { UNIT, SIEGE, SIEGE_FFA } from '../shared/items.js';
+import { FFA_TEST_UNITS, UNIT, SIEGE, SIEGE_FFA } from '../shared/items.js';
+import { readUnit } from '../client/src/net.js';
 
 let n = 0; const t = (name, f) => { f(); n++; console.log('  ok', name); };
 const setup = () => { const g = new FreeForAll(); const p = [0, 1, 2, 3].map((k) => g.addPlayer(k + 1, 'P' + k, k)); g.time = 1; g.nextWave = 1e9; g.gens.forEach((s) => (s.next = s.surgeAt = 1e9)); for (const q of p) { q.invuln = 0; q.lastQueued = 0; } return { g, p }; };
@@ -43,4 +44,83 @@ t('the Cu-Sith: players, kegs and cannons cannot touch it, troops can, and only 
 t('the Cu-Sith clears most of a wave by itself, and never bites players', () => { let k = 0; for (let i = 0; i < 6; i++) { const { g, p } = setup(); g.waveNo = 1; g.wave(); g.units = g.units.filter((u) => u.team === 2); const h = g.addUnit(UNIT.HOUND, 0, 0, 0, 0, 2); h.x = 0; h.z = -50; put(p[2], 0, -45); const hp = p[2].hp; run(g, 25); k += 12 - g.units.filter((u) => u.type <= 1).length; assert.equal(p[2].hp, hp); } assert.ok(k / 6 > 7, 'kills per wave ' + k / 6); });
 t('runes start at 5:00 on both rune isles, and isles of a kind always surge together', () => { for (let r = 0; r < 4; r++) { const g = new FreeForAll(); g.addPlayer(1, 'a', 0); g.nextWave = 1e9; g.stepUnit = () => {}; const on = [[], [], [], []], runes = [], e = g.emit.bind(g); g.emit = (x) => { if (x.e === 'surge' && x.on) on[x.i].push(g.tick); if (x.e === 'pk+' && x.c === 'ru') runes.push([g.time, x.x > 0]); e(x); }; run(g, 1500, () => { g.ev.length = 0; }); for (const k of [0, 1]) { const [a, b] = ISLES.map((I, i) => [I.kind, i]).filter((q) => q[0] === k).map((q) => on[q[1]]); assert.ok(a.length >= 3); assert.deepEqual(a, b); } assert.ok(runes[0][0] >= 300 && runes[0][0] < 300.1 && runes[1][0] < 300.1); assert.notEqual(runes[0][1], runes[1][1]); } });
 t('the Cu-Sith goes on to the gates and the throne, but turns on troops first', () => { const { g } = setup(); const h = g.addUnit(UNIT.HOUND, 0, 0, 20, 0, 1), E = g.teams[1]; h.hp = h.max = 1e6; g.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); run(g, 45); assert.ok(E.gates[0].hp < E.gates[0].max, 'bites the gate'); const w = g.addUnit(1, 1, 0, 0, 0, 0), [x, z] = toWorld(1, 2, -12); Object.assign(w, { x, z }); run(g, 5, () => { if (w.hp > 0) Object.assign(w, { x, z }); }); assert.ok(w.hp <= 0, 'and the archer on the bridge'); run(g, 700); assert.ok(E.out, 'and in the end the throne'); });
+t('the temporary merchant tab fields every unit without spending from the player or chest', () => {
+  const orders = { ram: UNIT.RAM, catapult: UNIT.CATAPULT, irongiant: UNIT.IRON, hound: UNIT.HOUND, troll: UNIT.TROLL,
+    giant: UNIT.GIANT, golem: UNIT.GOLEM, warrior: UNIT.WARRIOR, archer: UNIT.ARCHER, pillar: UNIT.GUARD };
+  assert.deepEqual(Object.keys(FFA_TEST_UNITS).sort(), Object.keys(orders).map((k) => 'free-' + k).sort());
+  for (const [key, type] of Object.entries(orders)) {
+    const { g, p } = setup(), a = p[3], T = g.teams[3], shop = points[3].shop;
+    put(a, shop.x, shop.z); g.waveNo = 3;
+    for (const balance of [0, 12]) {
+      const money = { fe: balance, au: balance, pe: balance, ru: balance };
+      Object.assign(a, money); Object.assign(T.chest, money); g.ev.length = 0;
+      const start = g.units.length;
+      assert.equal(g.buy(a.id, 'free-' + key, type === UNIT.GUARD ? undefined : 0), null, key);
+      for (const c in money) assert.equal(a[c], balance, key);
+      assert.deepEqual(T.chest, money);
+      const added = g.units.slice(start);
+      assert.equal(added.length, type === UNIT.GUARD ? 2 : 1);
+      assert.ok(added.every((u) => u.type === type && u.team === 3));
+      if (type === UNIT.GUARD) assert.deepEqual(added.map((u) => u.post), [0, 1]);
+      else assert.equal(added[0].dest, 0);
+      if (type <= UNIT.ARCHER) assert.deepEqual([added[0].meet, added[0].wave, g.waveNo], [true, 3, 3]);
+      if (SIEGE_FFA[key]) assert.equal(g.ev.find((e) => e.e === 'summon').to, type === UNIT.HOUND ? a.id : undefined);
+    }
+  }
+});
+t('free orders are unavailable to bots and in every two-clan mode, even by item ID', () => {
+  for (const g of [new FreeForAll(), ...[1, 2, 3, 4].map((size) => new Game(size))]) {
+    const a = g.addPlayer(1, 'A', 0, g.map === 'ffa');
+    put(a, points[0].shop.x, points[0].shop.z);
+    for (const key of Object.keys(FFA_TEST_UNITS)) assert.match(g.buy(1, key, 1), /Unknown/);
+    assert.equal(g.units.length, 0); assert.equal(g.teams[0].up.pillar, 0);
+  }
+});
+t('free orders keep merchant, rival and force checks and cannot make other purchases free', () => {
+  const { g, p } = setup(), a = p[0];
+  assert.match(g.buy(1, 'free-golem', 2), /merchant/);
+  put(a, points[0].shop.x, points[0].shop.z);
+  a.alive = false; assert.match(g.buy(1, 'free-pillar'), /cannot buy/); a.alive = true;
+  g.teams[1].out = true;
+  for (const id of ['free-warrior', 'free-ram']) for (const dest of [undefined, 0, 1, 4]) assert.match(g.buy(1, id, dest), /Choose/);
+  for (const id of ['free-armor', 'free-sword1', 'free-forge', 'free-mwave']) assert.match(g.buy(1, id, 2), /Unknown/);
+  for (const gate of g.teams[2].gates) gate.hp = 0;
+  assert.match(g.buy(1, 'free-giant', 2), /No gates/);
+  assert.equal(g.units.length, 0);
+  assert.equal(g.buy(1, 'free-ram', 2), null);
+  assert.match(g.buy(1, 'ram', 2), /Not enough/);
+  a.au = 100; assert.equal(g.buy(1, 'ram', 2), null); assert.equal(a.au, 0);
+  for (let i = 0; i < 3; i++) assert.equal(g.buy(1, 'free-troll', 3), null);
+  assert.match(g.buy(1, 'free-catapult', 2), /limit of 5/);
+  assert.equal(g.buy(1, 'free-pillar'), null); assert.match(g.buy(1, 'pillar'), /Not enough/);
+  for (let i = 0; i < 2; i++) assert.equal(g.buy(1, 'free-pillar'), null);
+  assert.match(g.buy(1, 'free-pillar'), /Fully upgraded/);
+});
+t('repeated free troops leave room for every clan’s next wave, guards and siege in one snapshot', () => {
+  const { g, p } = setup(); g.waveNo = 1;
+  for (const a of p) {
+    const shop = points[a.team].shop, dest = (a.team + 1) % 4; put(a, shop.x, shop.z);
+    for (let i = 0; i < 40; i++) assert.equal(g.buy(a.id, 'free-archer', dest), null);
+    assert.match(g.buy(a.id, 'free-warrior', dest), /Wait/);
+    for (let i = 0; i < 3; i++) assert.equal(g.buy(a.id, 'free-pillar'), null);
+    for (let i = 0; i < 5; i++) assert.equal(g.buy(a.id, 'free-golem', dest), null);
+  }
+  g.wave(); assert.equal(g.units.length, 252); assert.equal(g.unitBuffer().readUInt8(5), g.units.length);
+});
+t('all four castles keep the right team, scaled HP and animation flags in the client', () => {
+  const { g } = setup(); g.time = 613;
+  for (const T of g.teams) {
+    T.up.mhp = T.t;
+    for (const type of Object.values(UNIT)) {
+      const u = g.addUnit(type, T.t, 2, 12, 0, (T.t + 1) % 4);
+      u.roll = type === UNIT.GOLEM ? 1 : 0; u.st = type % 2; u.moving = true;
+      u.hp = type === UNIT.IRON ? 0.2 : u.max - 23.4;
+    }
+  }
+  const b = g.unitBuffer(), data = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  g.units.forEach((u, i) => {
+    const v = readUnit(data, 6 + i * 14);
+    assert.deepEqual([v.team, v.type, v.hp, v.max, v.roll, v.st], [u.team, u.type, Math.ceil(u.hp), Math.ceil(u.max), u.roll, u.st]);
+  });
+});
 console.log(n + ' free-for-all rules hold');

@@ -4,6 +4,7 @@ import { Game, DT } from '../server/game.js';
 import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
 import { UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
 import { K } from '../shared/physics.js';
+import { readUnit } from '../client/src/net.js';
 
 let n = 0; const t = (name, f) => { f(); n++; console.log('  ok', name); };
 const setup = (size = 1) => { const g = new Game(size); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); a.lastQueued = b.lastQueued = 0; g.time = 1; g.nextWave = 1e9; g.gens.forEach((s) => (s.next = s.surgeAt = 1e9)); a.invuln = b.invuln = 0; return { g, a, b }; };
@@ -73,4 +74,21 @@ t('back cannon burst: full hit on the target, less around it, nothing far away',
 t('warriors and archers barely hurt players, even fully upgraded late in the war; monsters still do', () => { const { g, a, b } = setup(); g.time = 1800; g.teams[0].up.mdmg = 3; for (const ty of [0, 1, UNIT.GUARD]) { b.hp = b.max; put(b, 0, 0); const u = g.addUnit(ty, 0, 0, 0); u.x = 1; u.z = 0; u.cd = 99; g.unitHit(u, b); run(g, 0.6); assert.ok(b.max - b.hp < 1.6, `type ${ty}: ${b.max - b.hp}`); g.units = []; } b.hp = b.max; const T = g.addUnit(UNIT.TROLL, 0, 0, 0); T.x = 0; T.z = 2; T.yaw = 0; g.unitHit(T, b); assert.ok(b.max - b.hp > 30); });
 t('killed by a player: the killer takes the currency only, all gear but the pickaxe is gone', () => { const { g, a, b } = setup(); Object.assign(a, { wep: 4, sh: 2, arm: 3, rng: 2, pick: 3, fe: 80, au: 33, pe: 5, ru: 4 }); for (const c in a.con) a.con[c] = 3; Object.assign(b, { wep: 1, fe: 5, au: 2 }); put(a, 0, 0); put(b, 20, 0); g.hurt(a, 1e6, b); assert.deepEqual([b.fe, b.au, b.pe, b.ru], [5 + 80 + 10, 2 + 33 + 1, 5, 4]); assert.deepEqual([b.wep, b.sh, b.arm, b.rng, b.pick], [1, 0, 0, 0, 0]); assert.ok(Object.values(b.con).every((n) => !n)); assert.deepEqual([a.fe, a.au, a.pe, a.ru, a.wep, a.sh, a.arm, a.rng, a.pick], [0, 0, 0, 0, 0, 0, 0, 0, 3]); assert.ok(Object.values(a.con).every((n) => !n)); assert.equal(g.bags.length, 0); });
 t('killed by a mob or cannon: only the currency drops, and anyone can pick it up', () => { for (const how of ['u', 'cannon']) { const { g, a, b } = setup(); Object.assign(a, { wep: 4, arm: 1, pick: 1, fe: 61, au: 7 }); a.con.ladder = 1; put(a, 0, 0); g.hurt(a, 1, b); const src = how === 'u' ? g.addUnit(0, 1, 0, 0) : g.teams[1].cannons[0]; const bf = b.fe; g.hurt(a, 1e6, src); assert.equal(g.bags.length, 1); assert.equal(g.bags[0].fe, 61); assert.equal(b.fe, bf + 10, 'bounty only'); g.units = []; assert.equal(g.full().pickups.at(-1).c, 'bag'); put(b, 0.5, 0); g.step(); assert.equal(b.fe, bf + 71); assert.deepEqual([b.wep, b.arm, b.con.ladder, a.wep, a.con.ladder, a.pick], [0, 0, 0, 0, 0, 1]); assert.equal(g.bags.length, 0); } { const { g, a } = setup(); a.wep = 3; put(a, 0, 0); g.hurt(a, 1e6, g.teams[1].cannons[0]); assert.equal(g.bags.length, 0, 'no currency, no bag'); } const { g, a } = setup(); a.fe = 5; put(a, 0, 0); g.hurt(a, 1e6, g.teams[1].cannons[0]); run(g, 91); assert.equal(g.bags.length, 0, 'rots away'); });
+t('the client gets live whole HP for every two-clan unit, including small hits on a full golem', () => {
+  for (const size of [1, 2, 3, 4]) {
+    const { g } = setup(size);
+    for (const team of [0, 1]) for (const type of Object.values(UNIT)) {
+      if (type !== UNIT.IRON) g.addUnit(type, team, 0, 15);
+    }
+    for (const damage of [0, 1, 1.4, 69.7]) {
+      for (const u of g.units) u.hp = u.max - damage;
+      const b = g.unitBuffer(), data = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      assert.equal(b.length, 6 + 14 * g.units.length);
+      g.units.forEach((u, i) => {
+        const v = readUnit(data, 6 + 14 * i);
+        assert.deepEqual([v.id, v.type, v.team, v.hp, v.max], [u.id, u.type, u.team, Math.ceil(u.hp), u.max]);
+      });
+    }
+  }
+});
 console.log(n + ' rules hold');
