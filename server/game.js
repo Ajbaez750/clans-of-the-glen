@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, ROLL, SWORD, WINTER } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -294,7 +294,7 @@ export class Game {
     v.hp = 0; v.alive = false; v.d++; v.respawn = RESPAWN + Math.min(13, Math.max(0, this.time - 240) / 75); // deaths cost more as the war goes on
     v.swing = null; v.blocking = false;
     const killer = src.kind === 'p' ? src : v.lastHitBy && this.time - v.lastHitT < 8 ? v.lastHitBy : null;
-    let name = src.kind === 'u' ? ['a warrior', 'an archer', 'a giant', 'a troll', 'the Cù-Sìth', 'a ram', 'a catapult', 'a tower archer'][src.type] : src.kind === 'cannon' ? 'a cannon' : 'the glen';
+    let name = src.kind === 'u' ? ['a warrior', 'an archer', 'a giant', 'a troll', 'the Cù-Sìth', 'a ram', 'a catapult', 'a tower archer', 'a golem', 'an iron giant'][src.type] : src.kind === 'cannon' ? 'a cannon' : 'the glen';
     if (killer) { killer.k++; name = killer.name; killer.info = true; killer.fe += 10; killer.au += 1; killer.dirty = true; this.emit({ e: 'got', id: killer.id, c: 'fe', n: 10 }); this.emit({ e: 'got', id: killer.id, c: 'au', n: 1 }); } // bounty
     // Gear and supplies are gone for good (the pickaxe stays). Only currency changes hands: to the player who landed the killing blow, else onto the ground.
     const bag = { fe: v.fe, au: v.au, pe: v.pe, ru: v.ru, x: v.body.x, y: v.body.y, z: v.body.z };
@@ -522,11 +522,15 @@ export class Game {
   stepUnit(u) {
     const s = UNITS[u.type]; u.cd -= DT; u.moving = false;
     if (u.stT > 0) u.stT -= DT; else u.st = 0;
-    if (u.wind) { u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
+    if (u.wind) { if (u.type === GOLEM && u.wind.t > 0.45) this.faceFoe(u, u.wind.v); u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
     u.think -= DT;
     if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
-    if (u.type === GOLEM && this.stepRoll(u, s)) return;
-    if (u.type === GOLEM && u.cd <= 0 && !(u.struct && u.struct.hp > 0)) { const f = this.crushable(u); if (f) { const q = f.body || f; u.face = Math.atan2(u.x - q.x, u.z - q.z); return this.unitAttack(u, f, s); } }
+    if (u.type === GOLEM) {
+      // nobody in reach is left standing: it stops, turns to them and keeps striking, and only then walks on. At a gate or throne every blow crushes those around it as well.
+      const f = u.roll || u.rollT > 0 || (u.struct && u.struct.hp > 0) ? null : this.crushable(u);
+      if (f) { this.faceFoe(u, f); if (u.cd <= 0) { this.unitAttack(u, f, s); u.cd = CRUSH.cd; } return; }
+      if (this.stepRoll(u, s)) return;
+    }
     let t = u.tgt;
     if (t && (t.hp <= 0 || t.alive === false)) { t = u.tgt = null; u.think = 0; }
     if (t) {
@@ -555,9 +559,10 @@ export class Game {
     u.crushT -= DT; if (u.crushT <= 0) { u.crushT = 0.3; this.splash(u, u.x, u.y, u.z, ROLL.r, ROLL.dmg, 'golem'); }
     return true;
   }
-  /** The golem never stops for anyone, but when its arms are ready it brings them down on whoever is closest. */
+  faceFoe(u, f) { const q = f.body || f; if (!f.box) u.face = Math.atan2(u.x - q.x, u.z - q.z); let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * 4); }
+  /** The closest enemy within the golem's reach. */
   crushable(u) {
-    const z = this.zone(u.x, u.z); let best = null, bd = 6.5 ** 2;
+    const z = this.zone(u.x, u.z); let best = null, bd = CRUSH.reach ** 2;
     for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type !== GUARD && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
     for (const q of this.players.values()) if (q.team !== u.team && q.alive && !(q.invuln > 0) && q.body.y < u.y + 5 && this.zone(q.body.x, q.body.z) === z) { const d = dist2(u, q.body); if (d < bd) { bd = d; best = q; } }
     return best;

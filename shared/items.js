@@ -92,6 +92,8 @@ export const UNITS = [
   { hp: 3400, r: 1.4, h: 5.8, speed: 2.3, dmg: 0, cd: 3.4, range: 3.2, gate: 260 },
 ];
 /** The golem is bigger than a doorway: near one that stands open it curls up (fold seconds), rolls through (speed), and unfolds. Anyone under it is flattened. */
+/** Golem: seconds between blows while anyone is left in reach (it stands its ground until they are dead), and that reach. */
+export const CRUSH = { cd: 3.2, reach: 6.5 };
 export const ROLL = { fold: 1, speed: 4.6, dmg: 70, r: 3.1, doors: [[-5.4, 9.4], [40.6, 55.4]] };
 /** Excalibur: when its stone rises (seconds), how long before that everyone is warned, and how long the sword takes to pull. */
 export const SWORD = { at: 1800, warn: 30, pull: 10, reach: 2.9 };

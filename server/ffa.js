@@ -136,7 +136,6 @@ export class FreeForAll extends Game {
   }
 
   // ------------------------------------------------------------ falling out of the war
-  killPlayer(v, src, o) { super.killPlayer(v, src, o); for (const e of this.ev) if (e.e === 'pdie' && !e.by) e.by = 'a golem'; }
   throneDown(v, n) {
     const T = this.teams[v.team], place = this.living().length; T.out = true; this.placed.unshift(T.t);
     this.emit({ e: 'down', k: 'throne', team: T.t, idx: 0, m: `${n}'s throne is destroyed! ${n} is out of the war.` });
