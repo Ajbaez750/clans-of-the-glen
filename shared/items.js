@@ -61,8 +61,8 @@ export const TEAMUP = {
 /** What each forge level does: iron and gold are multipliers, pearl and rune are seconds apiece (0 = none), cap is how many can lie waiting. */
 export const FORGE = { iron: [1, 1.8, 1.8, 1.8, 1.8], gold: [1, 1, 2, 2, 2], pearl: [0, 0, 0, 40, 20], rune: [0, 0, 0, 0, 60], cap: { fe: 140, au: 30, pe: 10, ru: 6 } };
 export const SIEGE = {
-  ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rolls to the gate and pounds it.' },
-  catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Stops short of the moat and hurls boulders at gates.' },
+  ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rams both gates, then the throne.' },
+  catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Fires from outside, then moves through each gate to attack the next target.' },
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'The green fairy hound. Swift hunter that tears into minions and players.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },

@@ -32,6 +32,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 - **Live health** appears above troops within 32 m (38 m for 2.5 seconds after a hit). Monsters and siege engines show current and maximum HP within 90 m. Rival Cù-Sìths stay hidden from active players in Free for All. When bars overlap, only the bar of the nearer unit appears until they separate.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. Warriors start with 100 HP and archers with 70 HP. Only Clan Mail and Sharpened Spears increase their health and damage. Their hits on gates and thrones stay constant through winter. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
+- **Siege engines** break both gates and then attack the throne. Catapults fire at the front gate from outside, the second gate from the courtyard and the throne from inside its room. Rams move up close for each attack.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
@@ -152,7 +153,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 53 shared rules and 27 Free for All rules
+npm test                     # 54 shared rules and 27 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```

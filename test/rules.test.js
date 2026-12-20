@@ -4,7 +4,7 @@ import { FreeForAll } from '../server/ffa.js';
 import { Scene } from 'three';
 import { Crowd } from '../client/src/chars.js';
 import { Game, DT } from '../server/game.js';
-import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
+import { depthOf, toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
 import { MODES, modeId, teamCapacity, canStart } from '../shared/modes.js';
 import { VERSUS_TEST_UNITS, UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
 import { K } from '../shared/physics.js';
@@ -119,6 +119,31 @@ t('minion health and hits stay constant across waves, breaches and winter in eve
         }
       }
     }
+  }
+});
+t('siege engines enter each castle area before attacking the next target', () => {
+  for (const { ffa, playtest } of Object.values(MODES)) for (const type of [UNIT.RAM, UNIT.CATAPULT]) {
+    const g = ffa ? new FreeForAll({ playtest }) : new Game(1, { playtest });
+    g.nextWave = Infinity;
+    for (const team of g.teams) for (const cannon of team.cannons) cannon.hp = 0;
+    const dest = ffa ? 3 : 1, enemy = g.teams[dest];
+    const targets = [...enemy.gates, enemy.throne];
+    for (const target of targets) target.hp = 100;
+    const engine = g.addUnit(type, 0, 0, 20, 0, dest);
+    const attacks = [], attack = g.unitAttack.bind(g);
+    g.unitAttack = (u, target, stats) => {
+      if (u === engine) {
+        const depth = depthOf(dest, u.x, u.z);
+        if (target === targets[0] && type === UNIT.CATAPULT) assert.ok(depth < 0);
+        if (target === targets[1]) assert.ok(depth >= 7);
+        if (target === targets[2]) assert.ok(depth >= 55);
+        attacks.push(target.kind);
+      }
+      attack(u, target, stats);
+    };
+    for (let i = 0; i < 220 * 30 && enemy.throne.hp > 0; i++) g.step();
+    assert.deepEqual(attacks, ['gate', 'gate', 'throne']);
+    assert.ok(targets.every(target => target.hp <= 0));
   }
 });
 t('every deployed ram has six wheels and every catapult has four on both maps', () => {

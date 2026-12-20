@@ -481,24 +481,31 @@ export class Game {
     if (d0 > -22.5) return Math.abs(u.x) > 3.2 && d0 > 6 ? [clamp(u.x, -2.5, 2.5), toZ(u.team, Math.max(6, d0 - 6))] : [small, toZ(u.team, d0 - 8)];
     const stop = s.r + 0.4;
     if (de < -25) {
-      if (u.type === CATAPULT && de > -46) return null;
+      if (u.type === CATAPULT && E.gates[0].hp > 0 && de > -46) return null;
       return [de < -36 ? clamp(u.lane, -11, 11) * (s.r > 1 ? 0.4 : 1) : small, u.z + TEAM_SIGN[et] * 8];
     }
     if (E.gates[0].hp > 0 && de < 4) return [small, toZ(et, 1.2 - stop)];
     if (de < 6) return [small, toZ(et, 9)];
     if (E.gates[1].hp > 0) return [small * 1.2, toZ(et, 48 - stop)];
-    if (u.type === GIANT || u.type === RAM) return null;
+    if (u.type === GIANT) return null;
     if (de < 48) return [clamp(u.x, -2.6, 2.6), toZ(et, Math.max(de + 4, 46))];
     return [small, toZ(et, 67)];
   }
+  catapultTarget(enemy, depth) {
+    // Let the whole cart clear each doorway before it stops to fire.
+    const [front, inner] = enemy.gates;
+    if (front.hp > 0) return depth > -47 ? front : null;
+    if (inner.hp > 0) return depth >= 7 ? inner : null;
+    return depth >= 55 && enemy.throne.hp > 0 ? enemy.throne : null;
+  }
   structTarget(u) {
     const et = 1 - u.team, E = this.teams[et], de = toD(et, u.z), s = UNITS[u.type];
-    if (u.type === CATAPULT) { const g = E.gates.find((g) => g.hp > 0); return de > -47 && g ? g : null; }
+    if (u.type === CATAPULT) return this.catapultTarget(E, de);
     const inside = de > 5;
     const reach = s.r + (u.type === ARCHER ? 9 : u.type === WARRIOR ? 2.6 : s.range);
     if (E.gates[0].hp > 0 && !inside) return Math.abs(u.x) < 8 && 1.6 - de < reach && de < 2 ? E.gates[0] : null;
     if (E.gates[1].hp > 0) return inside && Math.abs(u.x) < 8 && 48.3 - de < reach ? E.gates[1] : null;
-    if (u.type === GIANT || u.type === RAM) return null;
+    if (u.type === GIANT) return null;
     return E.throne.hp > 0 && de > 48 && 70 - de < (u.type === ARCHER ? 14 : 5 + s.r) ? E.throne : null;
   }
   zone(x, z, y) {

@@ -70,11 +70,11 @@ export class FreeForAll extends Game {
       // out of any castle that is not the one we are after, first our own
       if (t !== u.dest) return Math.abs(lx) > 3.2 && d > 6 ? toWorld(t, clamp(lx, -2.5, 2.5), Math.max(6, d - 6)) : toWorld(t, small, d - 8);
       const E = this.teams[t], stop = s.r + 0.4; u.meet = false;
-      if (u.type === CATAPULT) return null;
+      if (u.type === CATAPULT && E.gates[0].hp > 0) return null;
       if (E.gates[0].hp > 0 && d < 4) return toWorld(t, small, 1.2 - stop);
       if (d < 6) return toWorld(t, small, 9);
       if (E.gates[1].hp > 0) return toWorld(t, small * 1.2, 48 - stop);
-      if (u.type === GIANT || u.type === RAM) return null;
+      if (u.type === GIANT) return null;
       if (d < 48) return toWorld(t, clamp(lx, -2.6, 2.6), Math.max(d + 4, 46));
       return toWorld(t, small, 67);
     }
@@ -83,17 +83,17 @@ export class FreeForAll extends Game {
     // along the roads only: down this one to the crossroads, and there onto the one that leads to the castle we were given
     const de = depthOf(u.dest, u.x, u.z), le = Math.abs(acrossOf(u.dest, u.x, u.z));
     if (t !== u.dest && !(de > -94 && le < 5)) return toWorld(t, small * Math.min(1, (d + 88) / 12), Math.max(-88, d - 8));
-    if (u.type === CATAPULT && de > -46 && le < 9) return null;
+    if (u.type === CATAPULT && this.teams[u.dest].gates[0].hp > 0 && de > -46 && le < 9) return null;
     return toWorld(u.dest, small, Math.max(-80, de + (le > 4 ? 4 : 8)));
   }
   structTarget(u) {
     if (u.meet || this.teams[u.dest].out || sectorOf(u.x, u.z) !== u.dest) return null;
     const E = this.teams[u.dest], d = depthOf(u.dest, u.x, u.z), ax = Math.abs(acrossOf(u.dest, u.x, u.z)), s = UNITS[u.type];
-    if (u.type === CATAPULT) { const g = E.gates.find((g) => g.hp > 0); return d > -47 && ax < 10 && g ? g : null; }
+    if (u.type === CATAPULT) return ax < 10 ? this.catapultTarget(E, d) : null;
     const inside = d > 5, reach = s.r + (u.type === ARCHER ? 9 : u.type === WARRIOR ? 2.6 : s.range);
     if (E.gates[0].hp > 0 && !inside) return ax < 8 && 1.6 - d < reach && d < 2 ? E.gates[0] : null;
     if (E.gates[1].hp > 0) return inside && ax < 8 && 48.3 - d < reach ? E.gates[1] : null;
-    if (u.type === GIANT || u.type === RAM) return null;
+    if (u.type === GIANT) return null;
     return E.throne.hp > 0 && d > 48 && 70 - d < (u.type === ARCHER ? 14 : 5 + s.r) ? E.throne : null;
   }
   // ------------------------------------------------------------ the Iron Giant and the unseen hound
