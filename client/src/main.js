@@ -11,7 +11,7 @@ import { clock, UI, load, save } from './ui.js';
 import { initAudio, play, setVolume, setEar } from './audio.js';
 import { stepPlayer, newBody, solidAt, K } from '../../shared/physics.js';
 import { points, terrain, TEAM_SIGN, SWORDS, swordBox, ISLES, ISLE_X, ISLE_R, G as CG, FFA, useMap, toWorld, turn, depthOf, acrossOf, faceOut } from '../../shared/map.js';
-import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, nextSpawn, FORGE, SWORD, PLAYER_HP } from '../../shared/items.js';
+import { WEAPONS, SHIELDS, RANGED, PICKS, UNITS, GENS, GENS_FFA, nextSpawn, FORGE, SWORD, PLAYER_HP } from '../../shared/items.js';
 
 const DT = 1 / 30, $ = (id) => document.getElementById(id), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** The player's own hotbar order: which item (1 blade ... 7 haggis) sits on each key. Falls back to the standard order if what was saved is not all seven. */
@@ -155,7 +155,8 @@ function event(e) {
     case 'prop+': addProp(e.o); play('wood', [e.o.x, e.o.y, e.o.z]); break; case 'prop-': { const p = S.props.get(e.id); if (p) { scene.remove(p.m); fx.puff(p.o.x, p.o.y + 1, p.o.z, 9, 0xa87a4a, 0.3, 3); play('wood', [p.o.x, p.o.y, p.o.z]); S.props.delete(e.id); props(); } break; }
     case 'pk+': addPick(e); fx.spark(e.x, e.y, e.z, 10, e.c === 'bag' ? 0xffd86a : e.c === 'pe' ? 0x7fefff : 0xd0a8ff, 0.3, 4); break; case 'pk-': { const p = S.picks.get(e.id); if (p) { scene.remove(p.m); S.picks.delete(e.id); if (e.by) fx.spark(p.x, p.y, p.z, 8, 0xffffff, 0.25, 4); } break; }
     case 'alert': if (e.k === 'cannon') { S.alarm[e.c] = now() + 5; ui.alert(e.m, 'warn', '', 5000); play('horn', null, 0.9); } else { ui.alert(e.m, 'warn'); play('horn', null, 0.5); } break; case 'feed': ui.feed(e.m, e.team); break; case 'teamup': if (e.team === S.myTeam) { ui.feed(e.m.replace(/[<>&]/g, ''), e.team); play('buy'); } break;
-    case 'surge': { const q = GENS[ISLES[e.i].kind]; W.isle[e.i].on = !!e.on; S.surge[e.i] = e.on; if (e.on) { ui.alert(`A surge in the ${q.word} generator is happening!`, 'good', `${q.word === 'rune' ? 'Runes' : 'Pearls'} are pouring out on ${FFA ? `the ${where(ISLES[e.i])}. See your map` : `the ${q.isle} isle`}`, 5500); play('horn'); } break; }
+    case 'surge': { const q = GENS[ISLES[e.i].kind], twin = ISLES.some((I, i) => i !== e.i && I.kind === ISLES[e.i].kind && S.surge[i]); // in a free for all both isles of a kind surge at once: one banner for the pair
+      W.isle[e.i].on = !!e.on; S.surge[e.i] = e.on; if (e.on && !twin) { ui.alert(`A surge in the ${q.word} generator is happening!`, 'good', `${q.word === 'rune' ? 'Runes' : 'Pearls'} are pouring out on ${FFA ? `both ${q.word} isles. See your map` : `the ${q.isle} isle`}`, 5500); play('horn'); } break; }
     case 'summon': { const foe = e.team !== S.myTeam;
       if (FFA) { // only the two it concerns get the banner
         if (e.dest === S.myTeam) { ui.alert(`${plain(e.team)} has sent a ${e.name} against you!`, e.monster ? 'monster' : 'warn', e.monster ? 'It walks straight for your gate' : '', 6000, e.team); play(e.monster ? 'monster' : 'horn'); S.shake = 0.5; } else if (!foe) { ui.alert(`Your ${e.name} ${e.type === 4 ? 'hunts' : 'marches on'} ${plain(e.dest)}`, 'good', e.type === 4 ? 'No rival player can see it, hurt it or is told about it' : '', 4200, e.dest); play('horn', null, 0.6); }
@@ -179,8 +180,6 @@ const clean = (t) => String(t).replace(/[<>&]/g, '');
 /** Free for all: the name of whoever holds castle t, plain or in its colour. */
 function plain(t) { for (const i of S.info.values()) if (i.team === t) return i.name; return TEAM[pal(t)].name; }
 const clan = (t) => `<span style="color:${css(t)}">${clean(plain(t))}</span>`;
-/** Which corner an isle is in, as the player's own map shows it. */
-const where = (I) => `${depthOf(S.myTeam, I.x, I.z) + CG > 0 ? 'near' : 'far'} ${acrossOf(S.myTeam, I.x, I.z) < 0 ? 'left' : 'right'} isle`;
 /** Out of the war: look over the shoulder of whoever is still in it. */
 function nextWatch() { const L = [...S.players.values()].filter((p) => p.id !== S.you && !(S.info.get(p.id)?.out) && p.resp !== -1); if (!L.length) return; const i = L.findIndex((p) => p.id === S.watch); S.watch = L[(i + 1) % L.length].id; }
 function down(e) {
@@ -387,7 +386,7 @@ function overlay(n, dt) {
   for (const [id, t0] of S.pulls) { const p = S.players.get(id); if (!p) continue; const k = clamp((now() - t0) / SWORD.pull, 0, 1), own = id === S.you, q = own ? [VW / 2, VH * 0.66] : scr(p.x, p.y + 2.9, p.z); if (!q) continue; if (own) { text('Pulling Excalibur', q[0], q[1] - 12, '700 20px Alegreya', '#dff6ff', 5); bar(q[0], q[1], 260, 14, k, '#8fe6ff'); text(`${Math.ceil(SWORD.pull * (1 - k))}`, q[0], q[1] + 36, '700 20px Alegreya', '#fff', 5); } else bar(q[0], q[1], 70, 8, k, '#8fe6ff'); }
   // on a treasure isle: a countdown to the next pearl or rune, floating over the statue
   for (const I of ISLES) {
-    const ev = GENS[I.kind]; if (Math.hypot(b.x - I.x, b.z - I.z) > ISLE_R + 2) continue;
+    const ev = (FFA ? GENS_FFA : GENS)[I.kind]; if (Math.hypot(b.x - I.x, b.z - I.z) > ISLE_R + 2) continue;
     const q = scr(I.x, 7.4, I.z); if (!q) continue; const t = Math.max(0, S.time), left = clock(Math.ceil(nextSpawn(ev, t))), y = clamp(q[1], 190, VH - 190), c = ev.side ? '#d9b8ff' : '#8ff0ff';
     text(t < ev.from ? `${ev.word === 'rune' ? 'Runes' : 'Pearls'} will begin spawning in` : `Next ${ev.word} in`, q[0], y - 30, '700 18px Alegreya', '#fff', 5); text(left, q[0], y, '700 32px Alegreya', c, 6);
   }

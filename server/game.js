@@ -24,7 +24,7 @@ export class Game {
     this.size = size; this.time = -5; this.tick = 0; this.over = null;
     this.players = new Map(); this.units = []; this.proj = []; this.lobs = []; this.pickups = []; this.bags = [];
     this.props = []; this.nextId = 1000; this.ev = []; this.nextWave = 0; this.waveNo = 0;
-    this.gens = ISLES.map((I) => GENS[I.kind]).map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
+    this.gens = ISLES.map((I) => this.isleTimes[I.kind]).map((e) => ({ next: e.from, surgeAt: e.from + between(SURGE.first), left: 0, drip: 0, on: false }));
     this.sword = { st: 0, x: 0, z: 0 }; // 0 asleep, 1 foretold, 2 in the stone, 3 taken
     this.teams = ROT.map((_, t) => {
       const gh = 2000 + 350 * size;
@@ -392,6 +392,7 @@ export class Game {
     return fail('Unknown item.');
   }
   get siege() { return SIEGE; }
+  get isleTimes() { return GENS; }
   /** A unit that players and cannons can neither see nor hurt. */
   ghost() { return false; }
   noUpgrade() { return false; }
@@ -741,7 +742,7 @@ export class Game {
   stepGens() {
     const t = this.time;
     ISLES.forEach((I, i) => {
-      const ev = GENS[I.kind], S = this.gens[i];
+      const ev = this.isleTimes[I.kind], S = this.gens[i];
       if (t >= S.next) { S.next += ev.every; this.spawnOrb(ev, I); }
       if (t >= S.surgeAt) { S.surgeAt = t + between(SURGE.gap); S.left = SURGE.count; S.drip = t; S.on = true; this.emit({ e: 'surge', i, on: 1 }); }
       if (S.left > 0 && t >= S.drip) { S.left--; S.drip += SURGE.over / SURGE.count; this.spawnOrb(ev, I); }

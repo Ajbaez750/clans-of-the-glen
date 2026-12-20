@@ -1,6 +1,6 @@
 // Free for all: four players, four castles round a crossroads, last throne standing. Everything not mentioned here is the two-clan game unchanged.
 import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY } from './game.js';
-import { GHOST, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
+import { GENS_FFA, GHOST, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
 import { depthOf, acrossOf, sectorOf, toWorld, useMap, ISLES, points } from '../shared/map.js';
 
 const { WARRIOR, ARCHER, GIANT, HOUND, RAM, CATAPULT, IRON } = UNIT;
@@ -36,6 +36,9 @@ export class FreeForAll extends Game {
 
   // ------------------------------------------------------------ shop
   get siege() { return SIEGE_FFA; }
+  get isleTimes() { return GENS_FFA; }
+  /** Both isles of a kind surge together, so neither side of the map is favoured. */
+  stepGens() { ISLES.forEach((I, i) => { const k = ISLES.findIndex((J) => J.kind === I.kind); if (k < i) this.gens[i].surgeAt = this.gens[k].surgeAt; }); super.stepGens(); }
   noUpgrade(item) { return item === 'mwave'; } // waves are the same for everyone
   sendTo(p, to) { return Number.isInteger(to) && to !== p.team && this.teams[to] && !this.teams[to].out ? to : -1; }
   summonMsg(p, it, to) { return { ...(it === SIEGE_FFA.hound ? { to: p.id } : {}), // nobody else is told about the hound

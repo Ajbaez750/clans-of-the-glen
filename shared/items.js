@@ -107,6 +107,8 @@ export const GENS = [
   { side: 0, from: 0, every: 30, cur: 'pe', word: 'pearl', isle: 'west' },
   { side: 1, from: 600, every: 45, cur: 'ru', word: 'rune', isle: 'east' },
 ];
+/** Free for all: runes start at 5:00 instead of 10:00. */
+export const GENS_FFA = [GENS[0], { ...GENS[1], from: 300 }];
 /** Seconds until an isle's next regular spawn at match time t. */
 export const nextSpawn = (ev, t) => (t < ev.from ? ev.from - t : ev.every - ((t - ev.from) % ev.every));
 export const SURGE = { count: 10, over: 14, first: [60, 240], gap: [150, 330] };
