@@ -53,7 +53,7 @@ export class UI {
   lobby(r) {
     this.view = 'lobby'; $('hud').hidden = true; $('menu').hidden = false; const T = r.ffa ? [0, 1, 2, 3] : [0, 1], k = r.ffa ? 2 : 0, host = r.host === r.you, full = T.every((t) => r.slots.filter((s) => s.team === t).length === r.size), me = r.slots.find((s) => s.id === r.you);
     const ready = canStart(r.mode, r.slots), mode = MODES[r.mode];
-    const hint = r.ffa ? 'Bots take any empty castles at the start.'
+    const hint = r.ffa ? (ready ? 'All four castles are ready.' : 'All four slots need a player or bot. The host can fill empty slots with bots.')
       : !ready ? 'Each team needs at least one player. Add a bot or invite a friend.'
       : mode.playtest ? 'Ready to start with the teams shown here.' : 'Each team can have one to four players. You can start now.';
     const team = (t) => { const s = r.slots.filter((q) => q.team === t); let h = `<div class="team t${t + k}"><h3>${TEAM[t + k].name} ${r.ffa ? 'Castle' : `Clan · ${s.length}/${r.size}`}${me && me.team !== t && s.length < r.size ? `<button data-act="team" data-v="${t}">Join</button>` : ''}</h3>`; for (const q of s) h += `<div class="slot ${q.id === r.you ? 'me' : ''}"><b>${esc(q.name)}</b><small>${q.bot ? 'Bot' : q.id === r.host ? 'Host' : ''}</small>${q.bot && host ? `<button data-act="rmbot" data-v="${q.id}" aria-label="Remove ${esc(q.name)}">Remove</button>` : ''}</div>`; for (let i = s.length; i < r.size; i++) h += `<div class="slot empty"><b>Open place</b>${host ? `<button data-act="addbot" data-v="${t}">Add bot</button>` : ''}</div>`; return h + '</div>'; };

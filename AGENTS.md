@@ -51,7 +51,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 A separate mode with its own map. Anything not listed here works as above.
 
 
-- Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
+- Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. Both FFA modes require a player or bot in each castle before starting. The host can add bots individually or use **Fill with bots**.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
 - **Siege engines and monsters** are sent to a player of your choice, and like every troop they go by way of the crossroads, never straight across the grass. Rams cost 100 gold and catapults 150.
@@ -151,7 +151,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 50 shared rules and 26 Free for All rules
+npm test                     # 51 shared rules and 26 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```
@@ -165,7 +165,7 @@ Pushing to `main` has not been publishing the game by itself, even though `rende
 - Isle surges are announced only as they start, never in advance.
 - The guide at the start of each match cannot be skipped, sits under the top bars, jumps to the isles when you leave the castle, and does not come back that match.
 - In Free for All, every troop and monster goes through the centre first, stays on the roads, and fights enemies it meets (the Iron Giant and Fomorian Giant ignore everyone by design).
-- Free for All always has four armies, with bots filling empty castles, and every player gets 9 warriors and 3 archers a wave.
+- Free for All always has four armies, with all four slots filled before starting, and every player gets 9 warriors and 3 archers a wave.
 - The Glen Golem kills everyone in reach before walking on, and rolls into a ball to pass through doors.
 - The invisible Cù-Sìth is a trial in Free for All only. Do not copy it to other modes until I ask.
 - Characters, art and names are original. Do not add copyrighted characters, music or models.

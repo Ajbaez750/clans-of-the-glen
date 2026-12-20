@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Game, DT } from './game.js';
 import { FreeForAll } from './ffa.js';
-import { MODES, modeId, teamCapacity, autoFill, canStart } from '../shared/modes.js';
+import { MODES, modeId, teamCapacity, canStart } from '../shared/modes.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const PORT = process.env.PORT || 3000;
@@ -74,7 +74,6 @@ class Room {
   all(o) { const m = JSON.stringify(o); for (const s of this.humans) send(s.ws, m); }
   start() {
     if (this.state !== 'lobby' || !canStart(this.mode, this.slots)) return;
-    if (autoFill(this.mode)) this.fill();
     // Scale both castles, forges and starting waves to the larger team, not the lobby capacity.
     const size = Math.max(...this.clans.map((t) => this.count(t)));
     const rules = { playtest: MODES[this.mode].playtest };

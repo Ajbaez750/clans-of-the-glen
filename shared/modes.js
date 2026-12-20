@@ -12,5 +12,7 @@ export function modeId(value, ffa = false) {
 }
 
 export const teamCapacity = (mode) => MODES[mode].ffa ? 1 : 4;
-export const autoFill = (mode) => MODES[mode].ffa;
-export const canStart = (mode, slots) => autoFill(mode) || [0, 1].every((team) => slots.some((s) => s.team === team));
+export function canStart(mode, slots) {
+  const teams = MODES[mode].ffa ? [0, 1, 2, 3] : [0, 1];
+  return teams.every((team) => slots.some((s) => s.team === team));
+}

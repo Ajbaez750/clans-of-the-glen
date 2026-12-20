@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Game, DT } from '../server/game.js';
 import { toZ, toD, points, terrain, zoneOf, BACK, STAIRS, BARRIER_D } from '../shared/map.js';
-import { MODES, modeId, teamCapacity, autoFill, canStart } from '../shared/modes.js';
+import { MODES, modeId, teamCapacity, canStart } from '../shared/modes.js';
 import { VERSUS_TEST_UNITS, UNIT, UNITS, PLAYER_HP, SIEGE, WEAPONS, PICKS, RANGED } from '../shared/items.js';
 import { K } from '../shared/physics.js';
 import { readUnit } from '../client/src/net.js';
@@ -95,10 +95,18 @@ t('the client gets live whole HP for every two-clan unit, including small hits o
 t('both Versus modes keep the chosen teams, including one player against one bot', () => {
   for (const mode of ['versus', 'versus-test']) {
     assert.equal(teamCapacity(mode), 4);
-    assert.equal(autoFill(mode), false);
     for (let red = 0; red <= 4; red++) for (let blue = 0; blue <= 4; blue++) {
       const slots = [...Array(red).fill({ team: 0, bot: false }), ...Array(blue).fill({ team: 1, bot: true })];
       assert.equal(canStart(mode, slots), red > 0 && blue > 0);
+    }
+  }
+});
+t('both FFA modes require a player or bot in every castle', () => {
+  for (const mode of ['ffa', 'ffa-test']) {
+    for (let mask = 0; mask < 16; mask++) {
+      const slots = [0, 1, 2, 3].map((team) => ({ team, bot: Boolean(mask & (1 << team)) }));
+      assert.equal(canStart(mode, slots), true);
+      for (const missing of slots) assert.equal(canStart(mode, slots.filter((s) => s !== missing)), false);
     }
   }
 });
@@ -109,7 +117,6 @@ t('the four queues have distinct rules and old settings stay in regular modes', 
     assert.equal(modeId(key), key);
     assert.equal(MODES[key].playtest, key.endsWith('-test'));
     assert.equal(teamCapacity(key), key.startsWith('ffa') ? 1 : 4);
-    assert.equal(autoFill(key), key.startsWith('ffa'));
   }
 });
 t('Versus Playtest sends its nine unit types to the correct side for free and keeps normal shop prices', () => {
