@@ -92,12 +92,14 @@ t('the client gets live whole HP for every two-clan unit, including small hits o
     }
   }
 });
-t('Versus starts with one to four on each team, including uneven teams', () => {
-  assert.equal(teamCapacity('versus'), 4);
-  assert.equal(autoFill('versus'), false);
-  for (let red = 0; red <= 4; red++) for (let blue = 0; blue <= 4; blue++) {
-    const slots = [...Array(red).fill({ team: 0 }), ...Array(blue).fill({ team: 1 })];
-    assert.equal(canStart('versus', slots), red > 0 && blue > 0);
+t('both Versus modes keep the chosen teams, including one player against one bot', () => {
+  for (const mode of ['versus', 'versus-test']) {
+    assert.equal(teamCapacity(mode), 4);
+    assert.equal(autoFill(mode), false);
+    for (let red = 0; red <= 4; red++) for (let blue = 0; blue <= 4; blue++) {
+      const slots = [...Array(red).fill({ team: 0, bot: false }), ...Array(blue).fill({ team: 1, bot: true })];
+      assert.equal(canStart(mode, slots), red > 0 && blue > 0);
+    }
   }
 });
 t('the four queues have distinct rules and old settings stay in regular modes', () => {
@@ -107,7 +109,7 @@ t('the four queues have distinct rules and old settings stay in regular modes', 
     assert.equal(modeId(key), key);
     assert.equal(MODES[key].playtest, key.endsWith('-test'));
     assert.equal(teamCapacity(key), key.startsWith('ffa') ? 1 : 4);
-    assert.equal(autoFill(key), key !== 'versus');
+    assert.equal(autoFill(key), key.startsWith('ffa'));
   }
 });
 t('Versus Playtest sends its nine unit types to the correct side for free and keeps normal shop prices', () => {
