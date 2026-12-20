@@ -24,6 +24,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 ## 3. Rules, all modes
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
+- **Live health** appears above troops within 32 m (38 m for 2.5 seconds after a hit). Monsters and siege engines show current and maximum HP within 90 m. Rival Cù-Sìths stay hidden from active players in Free for All.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
@@ -44,6 +45,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 
 A separate mode with its own map. Anything not listed here works as above.
 
+- **Temporary testing.** The merchant's **Free units** tab lets human players try all ten unit types. `FFA_TEST_UNITS` in `shared/items.js` lists the free orders. Only `FreeForAll.buyForClan` accepts them. The regular shop and bots still pay normal prices. Free orders share the five-unit siege limit and three tower levels. Extra warriors and archers join the current wave. Their orders stop at 40 marching troops per clan to leave room for the next wave.
 - Four castles (purple, green, orange, yellow) stand round a crossroads, with two pearl isles and two rune isles in the corners. There are always four armies: bots take any castle nobody joined.
 - **The last throne standing wins.** When a throne falls, its player is out with everything they own, and may watch the others.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
@@ -111,7 +113,7 @@ Node 22, ES modules, plain JavaScript, no framework and no TypeScript. Dependenc
 | `client/src/tutorial.js` | The short guide that opens every match |
 | `client/src/world.js`, `castle.js` | Landscape and isles; castles and throne rooms |
 | `client/src/chars.js`, `golem.js` | Players, minions, monsters, weapons, shop icons; the golem and its animation |
-| `client/src/toon.js`, `fx.js`, `audio.js`, `net.js` | Cel shading and team colours; effects; generated sound; connection |
+| `client/src/toon.js`, `fx.js`, `audio.js`, `net.js` | Cel shading and team colours, effects, generated sound, connection and unit decoding |
 | `test/rules.test.js`, `test/ffa.test.js` | Rule tests against the real simulation |
 | `test/simulate.mjs` | Bot-only matches at full speed, for balance |
 
@@ -126,7 +128,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 - **Free for All overrides hooks** of `Game`: `wave`, `goal` (where a unit walks), `structTarget`, `acquire` (whom it attacks), `unitHit`, `sendTo`, `noUpgrade`, `throneDown`, and the getters `siege`, `isleTimes`, `winterAt`, `frost`, `cannonRange`. Put a Free for All change there, not in an `if` inside `game.js`.
 - **Minion orders in Free for All:** `u.dest` is the castle a unit was given, `u.meet` means it is still on its way to the middle, `u.wave` is its wave number.
 - **Events:** the server calls `emit({ e: 'name', ... })`; the client handles them in `event()` in `main.js`. An event with `to` set reaches only that player id, so never use `to` for anything else (the target castle is `dest`).
-- **Units are sent in binary,** 14 bytes each: `unitBuffer()` on the server and `unitMsg()` in `main.js` must match. At most 255 units, and type numbers up to 15.
+- **Units use 14 bytes each.** The server's `unitBuffer()` and `readUnit()` in `client/src/net.js` must match. The last four bytes store current and maximum HP rounded up, each as a little-endian 16-bit integer. The high bit of maximum HP holds the second team bit. Keep HP at or below 32,767, unit counts at or below 255 and type numbers at or below 15.
 - **Team colours** are in `TEAM` in `toon.js`: entries 0 and 1 are red and blue, 2 to 5 purple, green, orange and yellow. Use `pal(team)` to pick the right one.
 - **Drawing many units:** minions are instanced in `class Crowd` (`chars.js`), with a fixed limit for each kind.
 - **Shaders:** two materials with the same `onBeforeCompile` source share one compiled shader. If they should differ, give them different `customProgramCacheKey` values.
@@ -143,7 +145,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 46 shared rules and 21 Free for All rules
+npm test                     # 47 shared rules and 26 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```
