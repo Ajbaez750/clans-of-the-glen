@@ -371,6 +371,10 @@ export class Game {
       if (!pay(it.cost)) return fail('Not enough ' + this.short(it.cost) + '.');
       p.con[item] += it.give; this.emit({ e: 'bought', id, item }); return null;
     }
+    return this.buyForClan(p, item, to, pay, fail);
+  }
+  buyForClan(p, item, to, pay, fail) {
+    const id = p.id, T = this.teams[p.team];
     if (TEAMUP[item]) {
       if (this.noUpgrade(item)) return fail('Not for sale in this mode.');
       const it = TEAMUP[item], l = T.up[item]; if (l >= it.cost.length) return fail('Fully upgraded.');
@@ -782,8 +786,10 @@ export class Game {
     for (const u of U) {
       b.writeUInt16LE(u.id & 0xffff, o); b.writeUInt8((u.type & 7) | (u.type > 7 ? 64 : 0) | ((u.team & 1) << 3) | (u.st << 4) | ((u.moving ? 1 : 0) << 5) | (u.roll ? 128 : 0), o + 2);
       b.writeInt16LE(Math.round(u.x * 100), o + 3); b.writeInt16LE(Math.round(u.y * 100), o + 5); b.writeInt16LE(Math.round(u.z * 100), o + 7);
-      b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9); b.writeUInt8(Math.max(1, Math.round(u.hp / u.max * 255)), o + 10);
-      b.writeUInt16LE(Math.round(u.max), o + 11); b.writeUInt8(u.team >> 1, o + 13); o += 14;
+      b.writeUInt8(Math.round((((u.yaw / (Math.PI * 2)) % 1) + 1) % 1 * 255), o + 9);
+      // Whole HP, rounded up like player health. The second team bit shares the max HP word (see readUnit).
+      b.writeUInt16LE(clamp(Math.ceil(u.hp), 0, 0x7fff), o + 10);
+      b.writeUInt16LE(Math.min(Math.ceil(u.max), 0x7fff) | ((u.team >> 1) << 15), o + 12); o += 14;
     }
     return b;
   }

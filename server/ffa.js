@@ -1,9 +1,10 @@
 // Free for all: four players, four castles round a crossroads, last throne standing. Everything not mentioned here is the two-clan game unchanged.
 import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY } from './game.js';
-import { GENS_FFA, GHOST, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
+import { FFA_TEST_UNITS, GENS_FFA, GHOST, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
 import { depthOf, acrossOf, sectorOf, toWorld, useMap, ISLES, points } from '../shared/map.js';
 
 const { WARRIOR, ARCHER, GIANT, HOUND, RAM, CATAPULT, IRON } = UNIT;
+const TROOP_LIMIT = 40; // leave space for the next wave, guards and siege in the 255-unit snapshot
 /** Every wave: three warriors and one archer for each rival castle. The first wave is the big one. */
 export const FFA_WAVE = { warriors: 3, archers: 1, first: { warriors: 5, archers: 2 } };
 /** The middle of the map, where the four columns meet: how close counts as there, and how far round it must be clear of enemies before they split up. */
@@ -35,6 +36,27 @@ export class FreeForAll extends Game {
   }
 
   // ------------------------------------------------------------ shop
+  // Temporary free orders. Game.buy has already checked the match, player and distance to the merchant.
+  buyForClan(p, item, to, pay, fail) {
+    if (p.bot || !Object.hasOwn(FFA_TEST_UNITS, item)) return super.buyForClan(p, item, to, pay, fail);
+    const order = FFA_TEST_UNITS[item];
+    if (order.item) {
+      // Use the original item so targeting, force limits, guard upgrades and the unseen hound work as usual.
+      const error = super.buyForClan(p, order.item, to, () => true, fail);
+      if (error) return error;
+    } else {
+      const dest = this.sendTo(p, to);
+      if (dest < 0) return fail('Choose who to send it to.');
+      const troops = this.units.filter((u) => u.team === p.team && u.type <= ARCHER);
+      if (troops.length >= TROOP_LIMIT) return fail(`Wait until fewer than ${TROOP_LIMIT} troops are in the field.`);
+      const u = this.addUnit(order.type, p.team, 0, 10, 0, dest);
+      u.meet = true; u.wave = this.waveNo || 1;
+      this.emit({ e: 'bought', id: p.id, item });
+    }
+    const m = order.item === 'pillar' ? 'An archer joined each gate tower.' : `Sent your ${order.name} to ${this.nameOf(to)}.`;
+    this.emit({ e: 'toast', to: p.id, m });
+    return null;
+  }
   get siege() { return SIEGE_FFA; }
   get isleTimes() { return GENS_FFA; }
   /** Both isles of a kind surge together, so neither side of the map is favoured. */
@@ -48,7 +70,7 @@ export class FreeForAll extends Game {
   wave() {
     const k = this.waveNo++ ? FFA_WAVE : FFA_WAVE.first;
     for (const T of this.living()) {
-      if (this.units.filter((u) => u.team === T.t && u.type <= ARCHER).length > 40) continue;
+      if (this.units.filter((u) => u.team === T.t && u.type <= ARCHER).length > TROOP_LIMIT) continue;
       const foes = this.living(T.t), w = k.warriors * 3, n = w + k.archers * 3; if (!foes.length) return;
       for (let i = 0; i < n; i++) {
         const row = Math.floor(i / 6), col = i % 6, j = i < w ? i : i - w; // dealt out in turn, so every rival gets an equal share of each kind
