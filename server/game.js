@@ -1,4 +1,4 @@
-import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
+import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap, G } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
 import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
 import { botThink } from './bot.js';
@@ -7,6 +7,7 @@ export const DT = 1 / 30;
 const { WARRIOR, ARCHER, GIANT, TROLL, HOUND, RAM, CATAPULT, GUARD, GOLEM, IRON } = UNIT;
 export const MON = (t) => t === GIANT || t === TROLL || t === HOUND || t === GOLEM;
 const SIEGE_T = (t) => t === RAM || t === CATAPULT || t === IRON;
+const ROAD = 2.8; // half the width of the trodden road down the middle of the two-clan map
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const CURS = ['fe', 'au', 'pe', 'ru'], between = ([a, b]) => a + Math.random() * (b - a);
@@ -486,6 +487,8 @@ export class Game {
     const stop = s.r + 0.4;
     if (de < -25) {
       if (u.type === CATAPULT && E.gates[0].hp > 0 && de > -46) return null;
+      // warriors and archers march down the road between the castles; off it (after a fight) they head straight back to it
+      if (u.type <= ARCHER) return [small, u.z + TEAM_SIGN[et] * (Math.abs(u.x) > ROAD ? 3 : 8)];
       return [de < -36 ? clamp(u.lane, -11, 11) * (s.r > 1 ? 0.4 : 1) : small, u.z + TEAM_SIGN[et] * 8];
     }
     if (E.gates[0].hp > 0 && de < 4) return [small, toZ(et, 1.2 - stop)];
@@ -495,6 +498,8 @@ export class Game {
     if (de < 48) return [clamp(u.x, -2.6, 2.6), toZ(et, Math.max(de + 4, 46))];
     return [small, toZ(et, 67)];
   }
+  /** Is this a warrior or archer marching down the open road with nothing to fight? Then it stays on the road. */
+  keepRoad(u) { return u.type <= ARCHER && !u.tgt && !(u.struct && u.struct.hp > 0) && Math.abs(u.z) < G - 21.5; }
   catapultTarget(enemy, depth) {
     // Let the whole cart clear each doorway before it stops to fire.
     const [front, inner] = enemy.gates;
@@ -691,6 +696,7 @@ export class Game {
         const d = Math.sqrt(d2) || 0.01, m = (rr - d) * (ra < UNITS[b.type].r ? 0.6 : ra > UNITS[b.type].r ? 0.03 : 0.35);
         px += (d2 ? dx / d : (i - j > 0 ? 1 : -1)) * m; pz += dz / d * m;
       }
+      if (px && this.keepRoad(a) && Math.abs(a.x + px) > ROAD && Math.abs(a.x + px) > Math.abs(a.x)) px = 0; // jostling never shoves a marching minion off the road
       if (px || pz) { const l = Math.hypot(px, pz); if (l > 0.16) { px *= 0.16 / l; pz *= 0.16 / l; } if (!this.blocked(a, a.x + px, a.z + pz)) { a.x += px; a.z += pz; } else if (!this.blocked(a, a.x + px, a.z)) a.x += px; else if (!this.blocked(a, a.x, a.z + pz)) a.z += pz; }
     }
   }
