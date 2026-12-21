@@ -65,7 +65,7 @@ export const SIEGE = {
   catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Fires from outside, then moves through each gate to attack the next target.' },
   irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Only troops can kill it.' },
-  troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
+  troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows that stun. Charges nearby players, clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
 };
@@ -93,7 +93,7 @@ export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
   { hp: 4200, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
-  { hp: 2200, r: 1.2, h: 4.6, speed: 2.9, dmg: 85, cd: 3.4, range: 3.6, gate: 170, splash: 4.6 },
+  { hp: 3500, r: 1.2, h: 4.6, speed: 2.9, dmg: 128, cd: 3.4, range: 3.6, gate: 255, splash: 4.6 },
   { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite and gate damage
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
@@ -101,6 +101,8 @@ export const UNITS = [
   { hp: 13000, r: 2.2, h: 7.4, speed: 1.3, dmg: 190, cd: 7.5, range: 4, gate: 1150, splash: 7.5 },
   { hp: 3400, r: 1.4, h: 5.8, speed: 2.3, dmg: 0, cd: 3.4, range: 3.2, gate: 260 },
 ];
+/** Glen Troll: it charges any rival player who comes within sight metres, and each blow stuns the warriors, archers and players it lands on for stun seconds. */
+export const TROLL_RAGE = { sight: 17, stun: 1 };
 /** The golem is bigger than a doorway: near one that stands open it curls up (fold seconds), rolls through (speed), and unfolds. Anyone under it is flattened. */
 /** Golem: seconds between blows while anyone is left in reach (it stands its ground until they are dead), and that reach. */
 export const CRUSH = { cd: 3.2, reach: 6.5 };

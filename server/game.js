@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -253,11 +253,13 @@ export class Game {
       if (byP) { v.lastHitBy = byP; v.lastHitT = this.time; if (dmg > 0) this.avenge(v, byP); }
       if (o.melee && sp && !(src.kind === 'u' && src.type <= ARCHER)) { const dx = v.body.x - sp.x, dz = v.body.z - sp.z, l = Math.hypot(dx, dz) || 1, f = o.heavy ? 9 : 4.5; v.body.vx += dx / l * f; v.body.vz += dz / l * f; }
       this.emit({ e: 'hurt', id: v.id, n: Math.round(dmg), by: byP ? byP.id : 0 });
+      if (src.kind === 'u' && src.type === TROLL && v.hp > 0) { v.body.stun = Math.max(v.body.stun, TROLL_RAGE.stun); v.swing = null; v.cd = Math.max(v.cd, TROLL_RAGE.stun); }
       if (v.hp <= 0) this.killPlayer(v, src, o);
     } else if (v.kind === 'u') {
       // timber shrugs off arrows
       if (SIEGE_T(v.type) && (o.k === 'arrow' || (src.kind === 'u' && (src.type === ARCHER || src.type === GUARD)))) dmg *= 0.3;
       v.hp -= dmg;
+      if (src.kind === 'u' && src.type === TROLL && v.type <= ARCHER) { v.stun = Math.max(v.stun || 0, TROLL_RAGE.stun); v.wind = null; }
       if (byP) { v.foe = byP; v.foeT = this.time; }
       if (v.hp <= 0) {
         v.dead = true;
@@ -532,6 +534,10 @@ export class Game {
     // 2. a player who struck us
     if (u.foe && u.foe.alive && now - u.foeT < 6 && this.seePlayer(u, u.foe, uz, ranged) && dist2(u, u.foe.body) < (ranged ? 400 : 169)) return u.foe;
     let best = null, bd = 1e9, mon = null, md = 1e9, anyNear = false;
+    if (u.type === TROLL) { // the troll charges any rival player who comes within its sight, ahead of minions
+      for (const q of this.players.values()) if (q.team !== u.team && q.alive && this.seePlayer(u, q, uz, false)) { const d = dist2(u, q.body); if (d < TROLL_RAGE.sight ** 2 && d < bd) { bd = d; best = q; } }
+      if (best) return best;
+    }
     const R = guard ? s.range : u.type === HOUND ? 24 : u.type === ARCHER ? 21 : 17;
     for (const v of this.units) {
       if (v.team === u.team || v.hp <= 0) continue;
@@ -563,6 +569,7 @@ export class Game {
   stepUnit(u) {
     const s = UNITS[u.type]; u.cd -= DT; u.moving = false;
     if (u.stT > 0) u.stT -= DT; else u.st = 0;
+    if (u.stun > 0) { u.stun -= DT; return; } // dazed by a troll's blow
     if (u.wind) { if (u.type === GOLEM && u.wind.t > 0.45) this.faceFoe(u, u.wind.v); u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
     u.think -= DT;
     if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
