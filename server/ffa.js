@@ -1,9 +1,9 @@
 // Free for all: four players, four castles round a crossroads, last throne standing. Everything not mentioned here is the two-clan game unchanged.
 import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY } from './game.js';
-import { TEST_TROOP_LIMIT, GENS_FFA, GHOST, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
+import { TEST_TROOP_LIMIT, GENS_FFA, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
 import { depthOf, acrossOf, sectorOf, toWorld, useMap, ISLES, points } from '../shared/map.js';
 
-const { WARRIOR, ARCHER, GIANT, HOUND, RAM, CATAPULT, IRON } = UNIT;
+const { WARRIOR, ARCHER, GIANT, RAM, CATAPULT, IRON } = UNIT;
 /** Every wave: three warriors and one archer for each rival castle. The first wave is the big one. */
 export const FFA_WAVE = { warriors: 3, archers: 1, first: { warriors: 5, archers: 2 } };
 /** The middle of the map, where the four columns meet: how close counts as there, and how far round it must be clear of enemies before they split up. */
@@ -41,7 +41,7 @@ export class FreeForAll extends Game {
   stepGens() { ISLES.forEach((I, i) => { const k = ISLES.findIndex((J) => J.kind === I.kind); if (k < i) this.gens[i].surgeAt = this.gens[k].surgeAt; }); super.stepGens(); }
   noUpgrade(item) { return item === 'mwave'; } // waves are the same for everyone
   sendTo(p, to) { return Number.isInteger(to) && to !== p.team && this.teams[to] && !this.teams[to].out ? to : -1; }
-  summonMsg(p, it, to) { return { ...(it === SIEGE_FFA.hound ? { to: p.id } : {}), // nobody else is told about the hound
+  summonMsg(p, it, to) { return { ...super.summonMsg(p, it), // keeps the hound a secret
     dest: to, name: it.name, m: `${this.nameOf(p.team)} has sent a ${it.name} to ${this.nameOf(to)}!` }; }
 
   // ------------------------------------------------------------ minions
@@ -96,10 +96,7 @@ export class FreeForAll extends Game {
     if (u.type === GIANT) return null;
     return E.throne.hp > 0 && d > 48 && 70 - d < (u.type === ARCHER ? 14 : 5 + s.r) ? E.throne : null;
   }
-  // ------------------------------------------------------------ the Iron Giant and the unseen hound
-  ghost(u) { return u.type === HOUND; }
-  grown() { return 1 + GHOST.age * Math.max(0, this.time / 60 - 4); }
-  addUnit(type, ...a) { const u = super.addUnit(type, ...a); if (type === HOUND) u.hp = u.max = GHOST.hp * this.grown(); return u; }
+  // ------------------------------------------------------------ the Iron Giant (the unseen hound lives in game.js, the same in every mode)
   canAttackUnit(u, v) {
     if (!super.canAttackUnit(u, v)) return false;
     return v.type === GIANT || v.type === IRON || v.type === RAM || v.type === CATAPULT
@@ -108,23 +105,14 @@ export class FreeForAll extends Game {
   hurt(v, dmg, src, o) {
     // Also check splash damage and shots already in flight when a siege changes destination.
     if (v.kind === 'u' && src.kind === 'u' && !this.canAttackUnit(src, v)) return;
-    if (v.kind === 'u' && this.ghost(v) && src.kind !== 'u') return;
     super.hurt(v, dmg, src, o);
   }
   acquire(u) {
-    if (u.type === IRON) return null; if (u.type !== HOUND) return super.acquire(u);
-    const z = this.zone(u.x, u.z); let best = null, bd = GHOST.sight ** 2;
-    for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
-    return best;
+    return u.type === IRON ? null : super.acquire(u);
   }
-  unitAttack(u, t, s) { super.unitAttack(u, t, s); if (u.type === HOUND) u.cd = GHOST.cd; }
   unitHit(u, t) {
     if (u.type === IRON) { if (u.hp > 0 && t.hp > 0) { this.hurt(t, UNITS[IRON].gate, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: 'giant' }); } return; }
-    if (u.type === HOUND && (t.kind === 'gate' || t.kind === 'throne')) { if (u.hp > 0 && t.hp > 0) this.hurt(t, GHOST.gate, u); return; }
-    if (u.type !== HOUND || t.kind !== 'u') return super.unitHit(u, t);
-    if (u.hp <= 0 || t.hp <= 0 || dist2(u, t) > 25) return; const bite = GHOST.bite * this.grown();
-    for (const v of this.units) if (v !== t && v.team !== u.team && v.hp > 0 && v.type <= ARCHER && dist2(v, t) < GHOST.reach ** 2) this.hurt(v, bite * GHOST.cleave, u);
-    this.hurt(t, bite, u);
+    return super.unitHit(u, t);
   }
   /** The nearest bit of a gate (or throne) to stand before, keeping within w of its middle. */
   before(u, g, w) { return toWorld(g.team, clamp(acrossOf(g.team, u.x, u.z), -w, w), depthOf(g.team, g.x, g.z)); }

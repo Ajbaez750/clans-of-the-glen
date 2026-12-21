@@ -109,7 +109,7 @@ function unitMsg(d) {
   if (!S.on) return; const tick = d.getUint32(1, true), n = d.getUint8(5); sync(tick); let o = 6; const seen = new Set();
   for (let i = 0; i < n; i++, o += 14) {
     const { id, type, team, x, y, z, yaw, hp, max, roll, st } = readUnit(d, o);
-    if (FFA && type === 4 && team !== S.myTeam && !S.out) continue; // a rival's hound: nothing to see here
+    if (type === 4 && team !== S.myTeam && !S.out) continue; // a rival's hound: nothing to see here
     seen.add(id); let u = S.units.get(id);
     if (!u) {
       u = { id, type, team, h: [], x, y, z, yaw, spd: 0, ph: id * 1.7, at: 1, st: 0, born: 0, hurt: 0 }; S.units.set(id, u); if (big3(u.type)) fx.puff(x, y + 1, z, u.type === 8 ? 34 : 16, u.type === 3 ? 0x8fa86a : 0xd8cbb0, u.type === 8 ? 2.2 : 1.1, u.type === 8 ? 8 : 4); }
