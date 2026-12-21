@@ -410,7 +410,7 @@ export class Game {
       const dest = this.sendTo(p, to); if (dest < 0) return fail('Choose who to send it to.');
       if (item === 'giant' && this.teams[dest].gates.every((g) => g.hp <= 0)) return fail('No gates are left for a giant to break.');
       if (this.units.filter((u) => u.team === p.team && u.type >= 2 && u.type !== GUARD).length >= 5) return fail('Your siege force is at its limit of 5.');
-      if (!pay(it.cost)) return fail('Not enough Cailleach Runes.');
+      if (!pay(it.cost)) return fail('Not enough ' + this.short(it.cost) + '.');
       const type = { ram: RAM, catapult: CATAPULT, hound: HOUND, troll: TROLL, giant: GIANT, golem: GOLEM, irongiant: IRON }[item];
       this.addUnit(type, p.team, 0, 20).dest = dest;
       this.emit({ e: 'bought', id, item });
@@ -519,7 +519,7 @@ export class Game {
     const s = UNITS[u.type], uz = this.zone(u.x, u.z), ranged = u.type === ARCHER || u.type === GUARD, now = this.time;
     const guard = u.type === GUARD;
     const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && depthOf(u.team, v.x, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
-    if (u.type === GIANT || u.type === RAM || u.type === CATAPULT || u.type === GOLEM) return null;
+    if (u.type === GIANT || u.type === RAM || u.type === CATAPULT || u.type === GOLEM || u.type === IRON) return null;
     // 1. locked on a high-health mob until it falls
     if (u.tgt && u.tgt.kind === 'u' && u.tgt.hp > 0 && this.canAttackUnit(u, u.tgt) && MON(u.tgt.type) && dist2(u, u.tgt) < 900) return u.tgt;
     // 2. a player who struck us
@@ -650,7 +650,7 @@ export class Game {
       this.splash(u, x, u.y, z, s.splash, s.dmg, 'golem'); if (st && t.hp > 0) this.hurt(t, dmg, u);
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'golem' });
     }
-    if (u.type === GIANT || u.type === RAM) { if (st) { this.hurt(t, dmg, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: u.type === RAM ? 'ram' : 'giant' }); } return; }
+    if (u.type === GIANT || u.type === RAM || u.type === IRON) { if (st) { this.hurt(t, dmg, u); this.emit({ e: 'slam', ...this.ramSpot(u, t), y: 1, r: 3, k: u.type === RAM ? 'ram' : 'giant' }); } return; }
     if (!st && d > s.range + s.r + 1.6 + (t.kind === 'u' ? UNITS[t.type].r : 0.4)) return;
     this.hurt(t, dmg, u, { melee: 1 });
   }

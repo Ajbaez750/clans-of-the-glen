@@ -48,6 +48,13 @@ t('top gear for gold: the warhammer beats the claymore, heavy armor beats plate,
 t('the golem: the toughest and slowest, crushing blows that splash, and it kills everyone in reach before it walks on', () => { const G = UNITS[UNIT.GOLEM]; for (const [i, u] of UNITS.entries()) if (i !== UNIT.GOLEM && u.speed) { assert.ok(G.hp > u.hp * 3 && G.speed < u.speed && G.cd > u.cd && G.dmg > u.dmg && G.h > u.h); } const { g, a, b } = setup(); const u = g.addUnit(UNIT.GOLEM, 0, 0, 0); u.x = 0; u.z = 20; u.cd = 0; put(b, 0, 16.5); const foes = [-3, 0, 3].map((x) => { const v = g.addUnit(0, 1, 0, 0); v.x = x; v.z = 16; v.hp = v.max = 5000; return v; }); let slams = []; const e = g.emit.bind(g); g.emit = (x) => { if (x.e === 'slam' && x.k === 'golem') slams.push(g.time); e(x); }; const hp = foes.map((v) => v.hp); run(g, 2.4, () => { foes.forEach((v, i) => { v.x = [-3, 0, 3][i]; v.z = 16; v.cd = 9; }); }); assert.equal(slams.length, 1); assert.ok(foes.every((v, i) => hp[i] - v.hp > 80), foes.map((v, i) => hp[i] - v.hp).join()); assert.equal(b.alive, false); const z = u.z; run(g, 7, () => { foes.forEach((v, i) => { v.x = [-3, 0, 3][i]; v.z = 16; v.cd = 9; }); }); assert.ok(Math.abs(z - u.z) < 0.1, 'stood its ground'); assert.ok(slams.length >= 3, 'kept striking'); foes.forEach((v) => (v.hp = 0)); run(g, 6); assert.ok(z - u.z > 4, 'then walked on'); g.units = [u]; u.z = toZ(1, -6); u.cd = 0; const E = g.teams[1].gates[0], was = E.hp; run(g, 6, () => { u.hp = u.max; }); assert.ok(was - E.hp >= 1100, 'gate ' + (was - E.hp)); });
 t('the golem turns on enemies beside and behind it, and a player it kills is told what did it', () => { for (const a of [0, 1.6, 3.1, 4.7]) { const { g, b } = setup(); const u = g.addUnit(UNIT.GOLEM, 0, 0, 0); g.units = [u]; u.x = 0; u.z = 30; u.yaw = 0; u.cd = 0; const ev = []; const e = g.emit.bind(g); g.emit = (x) => { ev.push(x); e(x); }; run(g, 2.5, () => { if (b.alive) put(b, -Math.sin(a) * 5, 30 - Math.cos(a) * 5); }); assert.equal(b.alive, false, 'from ' + a); assert.equal(ev.find((x) => x.e === 'pdie').by, 'a golem'); } });
 t('the golem rolls: only through open doors, flattening whoever is in the way, and stands up on the far side', () => { const { g, b } = setup(); const u = g.addUnit(UNIT.GOLEM, 0, 0, 0); g.units = [u]; u.x = 0; u.z = toZ(1, -8); u.cd = 1e9; g.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); const E = g.teams[1].gates; run(g, 12, () => { u.hp = u.max; u.cd = 1e9; assert.ok(!u.roll, 'a shut gate stops it'); }); assert.ok(toD(1, u.z) < 0); E[0].hp = 0; E[1].hp = 9e9; let seen = [], foe = g.addUnit(0, 1, 0, 0); foe.x = 0; foe.z = toZ(1, 3); foe.hp = foe.max = 5000; run(g, 40, () => { u.hp = u.max; u.cd = 1e9; foe.cd = 9; if (foe.hp === 5000) { foe.x = 0; foe.z = u.roll && u.rollT <= 0 ? toZ(1, 3) : toZ(1, 30); } const d = toD(1, u.z); if (u.roll && u.rollT <= 0) seen.push(d); if (d > 8 && foe.hp < 5000) foe.hp = Math.min(foe.hp, 0); if (d > 0.5 && d < 5) assert.ok(u.roll, 'never upright in the arch'); if (d > 13 && d < 38) assert.ok(!u.roll); assert.ok(!(u.roll && u.st)); }); assert.ok(foe.hp <= 0, 'crushed'); assert.ok(seen.length && Math.min(...seen) < -1 && Math.max(...seen) > 8); const d1 = toD(1, u.z); assert.ok(d1 > 38 && d1 < 48, 'waits at the second door ' + d1); E[1].hp = 0; seen = []; run(g, 14, () => { u.hp = u.max; u.cd = 1e9; const d = toD(1, u.z); if (d > 46.5 && d < 50.5) assert.ok(u.roll); if (u.roll) seen.push(d); }); assert.ok(seen.length && !u.roll && toD(1, u.z) > 55, 'stands in the throne room ' + toD(1, u.z)); });
+t('Versus: the Iron Giant costs 500 iron, ignores troops and hammers both gates and then the throne', () => {
+  const { g, a } = setup(); put(a, points[0].shop.x, points[0].shop.z); a.fe = 499; assert.match(g.buy(1, 'irongiant'), /Not enough iron/);
+  a.fe = 500; assert.equal(g.buy(1, 'irongiant'), null); assert.equal(a.fe, 0); const u = g.units.find((v) => v.type === UNIT.IRON); assert.ok(u); assert.equal(u.dest, 1);
+  const w = g.addUnit(0, 1, 0, 0); w.x = u.x; w.z = u.z - 2; assert.equal(g.acquire(u), null); w.hp = 0;
+  g.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); for (const T of g.teams) for (const c of T.cannons) c.hp = 0;
+  run(g, 400, () => { u.hp = u.max; }); assert.deepEqual(g.teams[1].gates.map((x) => x.hp), [0, 0]); assert.equal(g.over?.winner, 0, `at d ${toD(1, u.z)}`);
+});
 t('a golem walks all the way to the throne and brings it down', () => { const { g } = setup(); const u = g.addUnit(UNIT.GOLEM, 0, 0, 20); g.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); run(g, 420, () => { u.hp = u.max; }); assert.equal(g.over?.winner, 0, `at d ${toD(1, u.z)}`); });
 t('Excalibur: warned at 29:30, rises at 30:00 on one of two spots, ten unhurt seconds to pull, any hit resets it', () => { const seen = new Set(); for (let r = 0; r < 14; r++) { const { g, a, b } = setup(); const log = []; const e = g.emit.bind(g); g.emit = (x) => { if (x.e === 'sword') log.push([x.st, Math.round(g.time)]); e(x); }; g.time = 1769; g.winter = true; run(g, 2); assert.deepEqual(log, [[1, 1770]]); g.time = 1799; run(g, 2); assert.deepEqual(log[1], [2, 1800]); const x = g.sword.x; seen.add(x); if (r > 1) continue; const use = (p, s, each) => run(g, s, () => { p.yaw = 0; hold(g, p, K.USE); each?.(); }); put(a, x - 1.6, 0); use(a, 9); assert.equal(a.wep, 0); g.hurt(a, 1, b); use(a, 9); assert.equal(a.wep, 0, 'a hit starts it over'); run(g, 0.2, () => hold(g, a, 0)); use(a, 9.5); assert.equal(a.wep, 0, 'letting go starts it over'); use(a, 1); assert.equal(a.wep, 4); assert.equal(g.sword.st, 3); put(b, x + 1.6, 0); use(b, 11); assert.equal(b.wep, 0, 'only one sword'); } assert.equal(seen.size, 2); });
 t('forge pays iron faster than gold, and enemies can raid it', () => { const { g, b } = setup(); run(g, 20); const F = g.teams[0].forge; assert.ok(F.fe > F.au * 5); put(b, points[0].forge.x, points[0].forge.z); g.step(); assert.ok(b.fe > 20); });
@@ -82,7 +89,7 @@ t('the client gets live whole HP for every two-clan unit, including small hits o
   for (const size of [1, 2, 3, 4]) {
     const { g } = setup(size);
     for (const team of [0, 1]) for (const type of Object.values(UNIT)) {
-      if (type !== UNIT.IRON) g.addUnit(type, team, 0, 15);
+      g.addUnit(type, team, 0, 15);
     }
     for (const damage of [0, 1, 1.4, 69.7]) {
       for (const u of g.units) u.hp = u.max - damage;
@@ -146,6 +153,14 @@ t('siege engines enter each castle area before attacking the next target', () =>
     assert.ok(targets.every(target => target.hp <= 0));
   }
 });
+t('the Iron Giant can be drawn for every clan on both maps', () => {
+  for (const teams of [[0, 1], [2, 3, 4, 5]]) {
+    const crowd = new Crowd(new Scene(), teams);
+    for (const team of teams.keys()) crowd.draw({ team, type: UNIT.IRON, id: team, x: team * 10, y: 0, z: 0, yaw: 0, ph: 0, st: 0 }, 1);
+    crowd.flush();
+    for (const t of teams) assert.equal(crowd.b['i' + t][0].a.count, 1);
+  }
+});
 t('every deployed ram has six wheels and every catapult has four on both maps', () => {
   for (const teams of [[0, 1], [2, 3, 4, 5]]) {
     const crowd = new Crowd(new Scene(), teams);
@@ -193,15 +208,14 @@ t('the four queues have distinct rules and old settings stay in regular modes', 
     assert.equal(teamCapacity(key), key.startsWith('ffa') ? 1 : 4);
   }
 });
-t('Versus Playtest sends its nine unit types to the correct side for free and keeps normal shop prices', () => {
+t('Versus Playtest sends its ten unit types to the correct side for free and keeps normal shop prices', () => {
   const types = { warrior: UNIT.WARRIOR, archer: UNIT.ARCHER, pillar: UNIT.GUARD, ram: UNIT.RAM, catapult: UNIT.CATAPULT,
-    hound: UNIT.HOUND, troll: UNIT.TROLL, giant: UNIT.GIANT, golem: UNIT.GOLEM };
-  assert.equal(Object.keys(VERSUS_TEST_UNITS).length, 9);
+    hound: UNIT.HOUND, troll: UNIT.TROLL, giant: UNIT.GIANT, golem: UNIT.GOLEM, irongiant: UNIT.IRON };
+  assert.equal(Object.keys(VERSUS_TEST_UNITS).length, 10);
   for (const [key, type] of Object.entries(types)) for (const team of [0, 1]) {
     const g = new Game(4, { playtest: true }), a = g.addPlayer(1, 'A', team), shop = points[team].shop;
     assert.equal(g.full().playtest, true);
     put(a, shop.x, shop.z);
-    assert.match(g.buy(1, 'free-irongiant'), /Unknown/);
     assert.match(g.buy(1, 'ram'), /Not enough/);
     assert.equal(g.buy(1, 'free-' + key), null);
     assert.equal(g.units.length, type === UNIT.GUARD ? 2 : 1);

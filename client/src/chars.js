@@ -193,7 +193,7 @@ export class Crowd {
       Geo.lod = 0.58; for (const h of [0, 1]) { mk('w' + t + h, humanParts({ team: t, tier: h ? 2 : 1, hair: h * 2 + t, skin: h, helm: 2, kind: 'm' }), troops); mk('a' + t + h, humanParts({ team: t, tier: 0, hair: h + 2 + t, skin: h + 1, helm: 1, kind: 'a' }), archers); }
       Geo.lod = 1; mk('spear' + t, [itemGeo('spear')], 70); mk('sh' + t, [itemGeo('mshield' + t)], 70); mk('bow' + t, [itemGeo('bow')], archers);
       mk('g' + t, giantParts(t), 5, 1.5); mk('t' + t, trollParts(t), 5, 1.4); mk('maul' + t, [itemGeo('gmaul')], 5, 1.4); mk('club' + t, [itemGeo('mclub')], 5, 1.4);
-      mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); if (ffa) { mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4); }
+      mk('h' + t, houndParts(t), 6, 1.2, ffa ? ghostMat() : cm); mk('i' + t, ironParts(t), 5, 1.4); mk('imaul' + t, [itemGeo('imaul')], 5, 1.4);
       siege('ram' + t, ramParts(t), 6);
       siege('cat' + t, catParts(t), 4);
     }

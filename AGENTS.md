@@ -26,13 +26,14 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 
 - **Matchmaking** separates the four choices. Codes join a specific room. A room keeps its mode through reconnects and rematches.
 - **Versus** and **Versus Playtest** allow one to four players on each side, including bots. Teams may be uneven. The larger team's size sets both clans' gate and throne health, forge rates and first wave. Both start with the exact lobby teams. Only the host can add bots using **Add bot** or **Fill with bots**.
-- **Playtests** give human players a Free units tab at the merchant. The server checks `Game.playtest` before accepting orders from `VERSUS_TEST_UNITS` or `FFA_TEST_UNITS`. Versus has nine types and FFA adds the Iron Giant. Bots and the normal shop still pay. Free orders share the five-unit siege limit and three tower levels. Extra troop orders stop at 40 marching troops per clan.
+- **Playtests** give human players a Free units tab at the merchant. The server checks `Game.playtest` before accepting orders from `VERSUS_TEST_UNITS` or `FFA_TEST_UNITS`. Both have ten types, the Iron Giant included. Bots and the normal shop still pay. Free orders share the five-unit siege limit and three tower levels. Extra troop orders stop at 40 marching troops per clan.
 
 - **Win** by breaking the front gate, then the throne room gate, then the throne.
 - **Live health** appears above troops within 32 m (38 m for 2.5 seconds after a hit). Monsters and siege engines show current and maximum HP within 90 m. Rival Cù-Sìths stay hidden from active players in Free for All. When bars overlap, only the bar of the nearer unit appears until they separate.
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. Warriors start with 100 HP and archers with 70 HP. Only Clan Mail and Sharpened Spears increase their health and damage. Their hits on gates and thrones stay constant through winter. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Siege engines** break both gates and then attack the throne. Catapults fire at the front gate from outside, the second gate from the courtyard and the throne from inside its room. Rams move up close for each attack.
+- **The Iron Giant** (500 iron, every mode) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
@@ -57,7 +58,6 @@ A separate mode with its own map. Anything not listed here works as above.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
 - **Siege engines and monsters** are sent to a player of your choice, and like every troop they go by way of the crossroads, never straight across the grass. Rams cost 100 gold and catapults 150.
 - In both FFA modes, only units from the targeted clan can attack or damage incoming Fomorian Giants, Iron Giants, rams and catapults. Players and cannons keep their usual rules.
-- **The Iron Giant** (500 iron, only here) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **The Cù-Sìth** is different here, on trial: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can, and it is frail. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
 - **Cannons** have a shorter reach (46 m instead of 62), so none can fire on an isle or the road to it.
 - **Runes** start at 5:00 instead of 10:00, and both isles of a kind surge at the same moment.
@@ -81,7 +81,7 @@ All of these live in `shared/items.js`. Players have 150 health. Cannons have 60
 | --- | --- | --- |
 | Battering Ram [ram] | 8 runes | 100 gold |
 | Catapult [catapult] | 10 runes | 150 gold |
-| Iron Giant [irongiant] | not sold | 500 iron |
+| Iron Giant [irongiant] | 500 iron | 500 iron |
 | Cù-Sìth [hound] | 5 runes | 5 runes |
 | Glen Troll [troll] | 15 runes | 15 runes |
 | Fomorian Giant [giant] | 24 runes | 24 runes |
@@ -153,7 +153,7 @@ All models, textures and sounds are generated in code, except the golem: it was 
 ```
 npm install
 npm run dev                  # builds, then http://localhost:3000
-npm test                     # 54 shared rules and 27 Free for All rules
+npm test                     # 56 shared rules and 27 Free for All rules
 npm run simulate -- 2 5      # five 2v2 bot matches
 npm run simulate -- ffa 5    # five Free for All bot matches
 ```

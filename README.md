@@ -9,7 +9,7 @@
 | **Versus Playtest** | One to four per clan, with free units. Add one bot at a time or select **Fill with bots**. Starting keeps the teams you chose. |
 | **FFA Playtest** | Same four-slot requirement as Free for All, with free units. |
 
-Both playtests include the merchant's **Free units** tab. Press **E** at your merchant to try the units from that map. In FFA Playtest, choose a rival for each marching unit. The Iron Giant is exclusive to the four-castle map. The regular shop and bots still use normal prices. All monsters and siege engines share the limit of five per clan.
+Both playtests include the merchant's **Free units** tab. Press **E** at your merchant to try the units from that map. In FFA Playtest, choose a rival for each marching unit. The regular shop and bots still use normal prices. All monsters and siege engines share the limit of five per clan.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ajbaez750/clans-of-the-glen)
 
@@ -47,6 +47,7 @@ npm start        # http://localhost:3000
 - **Minions** march at the start and every 30 seconds, three warriors to each archer. Warriors start with 100 HP and archers with 70 HP. Only Clan Mail and Sharpened Spears increase their health and damage. Their hits on gates and thrones stay constant through winter. They fight enemy minions, and only turn on players who strike them or who come within 3 m (warriors) or 6 m (archers) when no enemy minions are near. They lock onto giants and trolls.
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Siege engines** break both gates and then attack the throne. Catapults fire at the front gate from outside, the second gate from the courtyard and the throne from inside its room. Rams move up close for each attack.
+- **The Iron Giant** (500 iron, every mode) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
@@ -71,7 +72,6 @@ A separate mode with its own map. Anything not listed here works as above.
 - **Waves** are 9 warriors and 3 archers for every player, after a larger first one of 15 and 6. Each minion is given one rival castle, 3 warriors and 1 archer for each. All march to the middle first; once the enemies of their own wave are beaten there, whoever is left splits up and takes the road to the castle they were given, fighting whatever they meet on it. The wave size upgrade is not sold.
 - **Siege engines and monsters** are sent to a player of your choice, and like every troop they go by way of the crossroads, never straight across the grass. Rams cost 100 gold and catapults 150.
 - In both FFA modes, only units from the targeted clan can attack or damage incoming Fomorian Giants, Iron Giants, rams and catapults. Players and cannons keep their usual rules.
-- **The Iron Giant** (500 iron, only here) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **The Cù-Sìth** is different here, on trial: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can, and it is frail. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
 - **Cannons** have a shorter reach (46 m instead of 62), so none can fire on an isle or the road to it.
 - **Runes** start at 5:00 instead of 10:00, and both isles of a kind surge at the same moment.
