@@ -57,7 +57,7 @@ export function poseBrute(p, s, troll, punch) {
   p.y = Math.abs(C) * 0.05 * m - 0.02 + br * 0.006; p.lean = (troll ? 0.22 : 0.1) + m * 0.06; p.twist = S * 0.2 * m; p.roll = S * 0.05 * m; p.hx = troll ? 0.1 : 0; p.hy = Math.sin(t * 0.6 + s.seed) * 0.2 * (1 - m);
   p.lL = S * 0.5 * m; p.lR = -S * 0.5 * m; p.kL = Math.max(0, -C) * 0.7 * m + 0.12; p.kR = Math.max(0, C) * 0.7 * m + 0.12; p.lLz = 0.12; p.lRz = -0.12; p.aL = -S * 0.5 * m + 0.15; p.aR = S * 0.45 * m + 0.25; p.aLy = p.aRy = 0; p.aLz = 0.28; p.aRz = -0.28; p.eL = 0.5; p.eR = 0.55; p.wr = troll ? -0.25 : 0; p.block = 0; p.bow = 0;
   if (s.anim) { const at = s.at, w = 0.5, h = 0.66; p.aR = strike(at, 3.2, 0.7, p.aR, w, h); p.aL = strike(at, 3.2, 0.7, p.aL, w, h); p.aRy = strike(at, 0.2, 0.45, 0, w, h); p.aLy = -p.aRy; p.eR = p.eL = strike(at, 0.9, 0.15, 0.5, w, h); p.wr = strike(at, -0.2, 0.85, p.wr, w, h); p.lean = strike(at, -0.35, 0.75, p.lean, w, h); p.y += strike(at, 0.06, -0.14, 0, w, h); p.kL += strike(at, 0, 0.5, 0, w, h); p.kR += strike(at, 0, 0.5, 0, w, h); p.lL += strike(at, 0, 0.3, 0, w, h); p.lR += strike(at, 0, 0.3, 0, w, h); if (punch) punchPose(p, at, w, h); }
-  if (s.duck) duckPose(p, ease(s.duck));
+  if (s.duck) duckPose(p, ease(s.duck), s.anim);
   return p;
 }
 /** The Fomorian giant's blow: a straight right punch, the fist drawn back then driven forward at chest height, the left fist up in guard. */
@@ -68,7 +68,12 @@ function punchPose(p, at, w, h) {
 }
 
 /** Ducking under a doorway: knees bent, hips dropped, back bent forward, head raised to look ahead. k: 0 upright .. 1 fully ducked. */
-function duckPose(p, k) { p.lL += 1.15 * k; p.lR += 1.15 * k; p.kL += 1.6 * k; p.kR += 1.6 * k; p.y -= 0.3 * k; p.lean += 1.05 * k; p.hx -= 0.8 * k; }
+function duckPose(p, k, busy) {
+  // a low crouch-walk: knees deep, hips dropped, back only a little forward, head up, fists raised before him; the stride carries on inside it
+  p.lL = p.lL * (1 - 0.35 * k) + 1.25 * k; p.lR = p.lR * (1 - 0.35 * k) + 1.25 * k; p.kL += 1.75 * k; p.kR += 1.75 * k; p.y -= 0.36 * k;
+  p.lean += 0.4 * k; p.hx -= 0.35 * k; p.roll *= 1 + 0.6 * k;
+  if (!busy) { p.aL += 0.55 * k; p.aR += 0.55 * k; p.eL += 0.7 * k; p.eR += 0.7 * k; p.aLz += 0.12 * k; p.aRz -= 0.12 * k; }
+}
 
 // ---------------------------------------------------------------- part geometry
 const eyes = (g, y, z, sx = 0.072, k = 1, iris = 0x3c6a8f) => { for (const s of [-1, 1]) { g.sph(0.04 * k, { p: [s * sx * k, y, z], s: [0.85, 1.25, 0.4], c: 0xffffff }, 8, 6); g.sph(0.028 * k, { p: [s * sx * k, y - 0.004 * k, z - 0.011 * k], s: [0.9, 1.3, 0.4], c: iris }, 8, 6); g.sph(0.012 * k, { p: [s * sx * k + 0.009 * k, y + 0.014 * k, z - 0.023 * k], s: [1, 1, 0.5], c: 0xffffff }, 5, 4); } };
@@ -111,7 +116,8 @@ export function humanParts(o) {
 function giantParts(team) {
   const tc = TEAM[team], P = Array.from({ length: 10 }, () => new Geo()), [T, H, aL, fL, aR, fR, uL, lL, uR, lR] = P, sk = 0xd9a37c, hr = 0xa83c1c, wd = 0x2f6f9e;
   T.sph(0.36, { p: [0, 0.42, 0], s: [1.14, 0.86, 0.8], c: sk }); T.sph(0.31, { p: [0, 0.13, -0.02], s: [1.08, 0.85, 0.88], c: shade(sk, 0.95) }); for (const s of [-1, 1]) { T.sph(0.17, { p: [s * 0.16, 0.5, -0.2], s: [1, 0.8, 0.55], c: sk }); T.torus(0.085, 0.014, { p: [s * 0.17, 0.5, -0.295], c: wd }, 5, 5, 14); } for (let i = 0; i < 4; i++) T.box(0.2 - i * 0.02, 0.016, 0.02, { p: [0, 0.28 - i * 0.05, -0.29 + i * 0.004], c: wd });
-  kilt(T, tc, 0.02, 0.42, 0.33, 0.46); T.cyl(0.35, 0.36, 0.09, 16, { p: [0, 0.03, 0], s: [1, 1, 0.84], c: 0x4a2f22 }); for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; T.sph(0.055, { p: [Math.sin(a) * 0.36, 0.02, -Math.cos(a) * 0.3], s: [1, 1.2, 1], c: 0xece0c4 }, 7, 6); }
+  // tartan shorts: a seat round the hips (the legs carry the rest, so the shorts move with them)
+  T.cyl(0.34, 0.33, 0.2, 16, { p: [0, -0.06, 0], s: [1, 1, 0.84], c: tc.main }); T.cyl(0.345, 0.335, 0.035, 16, { p: [0, -0.02, 0], s: [1, 1, 0.84], c: tc.dark }); T.box(0.05, 0.2, 0.02, { p: [0, -0.07, -0.285], c: tc.dark }); T.cyl(0.35, 0.36, 0.09, 16, { p: [0, 0.03, 0], s: [1, 1, 0.84], c: 0x4a2f22 }); for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; T.sph(0.055, { p: [Math.sin(a) * 0.36, 0.02, -Math.cos(a) * 0.3], s: [1, 1.2, 1], c: 0xece0c4 }, 7, 6); }
   T.tube([[-0.36, 0.66, 0.1], [0, 0.5, -0.36], [0.34, 0.12, -0.2]], 0.05, { c: tc.main }, 12, 6); T.tube([[-0.36, 0.66, 0.05], [0.05, 0.5, 0.34], [0.34, 0.1, 0.2]], 0.05, { c: tc.dark }, 12, 6);
   H.sph(0.17, { p: [0, 0.1, -0.02], s: [1, 1.12, 1], c: sk }); H.box(0.25, 0.05, 0.08, { p: [0, 0.165, -0.15], c: shade(sk, 0.85) }); for (const s of [-1, 1]) { H.sph(0.026, { p: [s * 0.07, 0.125, -0.175], c: 0xffe680 }, 7, 5); H.sph(0.011, { p: [s * 0.07, 0.125, -0.198], c: 0x201418 }, 5, 4); H.box(0.1, 0.03, 0.05, { p: [s * 0.075, 0.185, -0.17], r: [0, 0, s * 0.3], c: hr }); } H.sph(0.05, { p: [0, 0.08, -0.2], s: [0.9, 1, 1], c: shade(sk, 0.9) }, 8, 6);
   H.sph(0.21, { p: [0, 0.15, 0.07], s: [1.1, 1.15, 1], c: hr, c2: 0xd4602c }); for (let i = 0; i < 11; i++) { const a = -1.7 + i * 0.34; H.cone(0.085, 0.36, 5, { p: [Math.sin(a) * 0.2, 0.0 - Math.cos(a) * 0.02, 0.12 + Math.cos(a) * 0.08], r: [Math.PI - 0.3, 0, Math.sin(a) * 0.25], c: i % 2 ? hr : 0xc4501f }); } H.sph(0.16, { p: [0, -0.02, -0.1], s: [1.05, 0.8, 0.8], c: hr }); for (const s of [-1, 0, 1]) { for (let j = 0; j < 4; j++) H.sph(0.06 - j * 0.007, { p: [s * 0.085, -0.13 - j * 0.075, -0.2 - j * 0.008], c: j % 2 ? 0xc4501f : hr }, 7, 5); H.cyl(0.035, 0.035, 0.035, 7, { p: [s * 0.085, -0.4, -0.23], c: GOLD }); }
@@ -119,7 +125,7 @@ function giantParts(team) {
   const arm = (u, f, s) => { u.cap(0.125, 0.26, { p: [0, -0.18, 0], c: sk }); u.torus(0.125, 0.022, { p: [0, -0.2, 0], r: [1.57, 0, 0], c: wd }, 6.283, 5, 14); if (s < 0) { u.add(new THREE.DodecahedronGeometry(0.2), { p: [s * 0.03, 0.06, 0], s: [1.1, 0.85, 1.15], c: 0x7d8187, c2: 0x8fa05c }); u.torus(0.07, 0.014, { p: [s * 0.19, 0.08, -0.05], r: [0, 1.2, 0], c: 0x8fe8ff }, 5.2, 5, 12); } else u.sph(0.17, { p: [0, 0.03, 0], c: sk }); f.cap(0.115, 0.24, { p: [0, -0.15, 0], c: sk }); f.cyl(0.14, 0.12, 0.2, 10, { p: [0, -0.18, 0], c: 0x5a3a28 }); f.cyl(0.145, 0.145, 0.03, 10, { p: [0, -0.1, 0], c: GOLD }); f.sph(0.15, { p: [0, -0.42, 0], s: [1, 1, 1.05], c: sk }); for (let i = 0; i < 4; i++) f.sph(0.05, { p: [s * -0.06, -0.47, -0.12 + i * 0.075], c: shade(sk, 0.95) }, 6, 5);
     // Brass knuckles across each fist: a bar, a ring round each finger and a stud on each knuckle.
     f.box(0.1, 0.05, 0.34, { p: [s * -0.07, -0.53, -0.01], c: BRASS, c2: 0xf0d27a }); for (let i = 0; i < 4; i++) { const z = -0.12 + i * 0.075; f.torus(0.052, 0.015, { p: [s * -0.06, -0.47, z], r: [0, 1.57, 0], c: BRASS }, 6.283, 5, 12); f.cone(0.03, 0.08, 6, { p: [s * -0.07, -0.58, z], r: [Math.PI, 0, 0], c: 0xf0d27a }); } };
-  arm(aL, fL, -1); arm(aR, fR, 1); const leg = (u, l) => { u.cap(0.15, 0.24, { p: [0, -0.17, 0], c: sk }); l.cap(0.12, 0.2, { p: [0, -0.14, 0], c: sk }); l.cyl(0.155, 0.15, 0.22, 9, { p: [0, -0.2, 0], c: 0x8a6a48 }); for (const y of [-0.13, -0.2, -0.27]) l.torus(0.15, 0.016, { p: [0, y, 0], r: [1.4, 0, 0], c: 0x4a2f22 }, 6.283, 4, 10); l.sph(0.14, { p: [0, -0.35, -0.08], s: [0.95, 0.55, 1.55], c: 0x6a4a34 }); }; leg(uL, lL); leg(uR, lR);
+  arm(aL, fL, -1); arm(aR, fR, 1); const leg = (u, l) => { u.cap(0.15, 0.24, { p: [0, -0.17, 0], c: sk }); u.cyl(0.19, 0.205, 0.34, 12, { p: [0, -0.15, 0], c: tc.main }); for (const y of [-0.08, -0.2]) u.cyl(0.194, 0.207, 0.035, 12, { p: [0, y, 0], c: tc.dark }); u.cyl(0.21, 0.21, 0.04, 12, { p: [0, -0.31, 0], c: 0xe8c65a }); for (let i = 0; i < 4; i++) u.box(0.025, 0.34, 0.01, { p: [Math.sin(i * 1.57) * 0.199, -0.15, Math.cos(i * 1.57) * 0.199], r: [0, i * 1.57, 0], c: 0x23201f }); l.cap(0.12, 0.2, { p: [0, -0.14, 0], c: sk }); l.cyl(0.155, 0.15, 0.22, 9, { p: [0, -0.2, 0], c: 0x8a6a48 }); for (const y of [-0.13, -0.2, -0.27]) l.torus(0.15, 0.016, { p: [0, y, 0], r: [1.4, 0, 0], c: 0x4a2f22 }, 6.283, 4, 10); l.sph(0.14, { p: [0, -0.35, -0.08], s: [0.95, 0.55, 1.55], c: 0x6a4a34 }); }; leg(uL, lL); leg(uR, lR);
   return P.map((g) => g.build());
 }
 /** The Iron Giant: a smithy that walks. Riveted boiler plate, a furnace behind the ribs, chimneys on its back, a bucket helm with bull horns. */
