@@ -66,7 +66,7 @@ export const SIEGE = {
   irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Only troops can kill it.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows that stun. Charges nearby players, clears minions, then gates.' },
-  giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
+  giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous, with 10000 HP. Ignores everyone and punches gates down with brass knuckles.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
 };
 /** What the merchant of a free for all sells instead: gold for the siege engines. The Iron Giant and the unseen Cù-Sìth are the same everywhere. */
@@ -92,7 +92,7 @@ export const TEST_TROOP_LIMIT = 40;
 export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
-  { hp: 4200, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
+  { hp: 10000, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
   { hp: 3500, r: 1.2, h: 4.6, speed: 2.9, dmg: 128, cd: 3.4, range: 3.6, gate: 255, splash: 7 },
   { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite and gate damage
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },

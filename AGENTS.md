@@ -34,6 +34,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Siege engines** break both gates and then attack the throne. Catapults fire at the front gate from outside, the second gate from the courtyard and the throne from inside its room. Rams move up close for each attack.
 - **The Glen Troll** (15 runes, every mode) has 3500 HP and splash blows of 128 (255 to gates) that reach 7 m, all the way round it. It charges any rival player within 17 m, even past minions, and every warrior, archer or player its blow lands on is stunned for one second.
+- **The Fomorian Giant** (24 runes, every mode) has 10000 HP, ignores everyone and punches the gates down with brass-knuckled fists.
 - **The Iron Giant** (500 iron, every mode) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
 - **The Cù-Sìth** (5 runes, every mode) is unseen: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
@@ -92,7 +93,7 @@ All of these live in `shared/items.js`. Players have 150 health. Cannons have 60
 | --- | --- | --- | --- | --- | --- |
 | Warrior (0) | 100 | 3.6 | 10 | 1.15 | 4 |
 | Archer (1) | 70 | 3.6 | 9 | 1.7 | 2 |
-| Fomorian Giant (2) | 4200 | 2.5 | 0 | 3.2 | 330 |
+| Fomorian Giant (2) | 10000 | 2.5 | 0 | 3.2 | 330 |
 | Glen Troll (3) | 3500 | 2.9 | 128 | 3.4 | 255 |
 | Cù-Sìth (4) | 1500 | 7.2 | 100 | 0.8 | 12 |
 | Battering Ram (5) | 1700 | 2.4 | 0 | 3.6 | 210 |
