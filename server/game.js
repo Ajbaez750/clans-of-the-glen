@@ -423,8 +423,6 @@ export class Game {
   get isleTimes() { return GENS; }
   /** A unit that players and cannons can neither see nor hurt: the Cù-Sìth, in every mode. */
   ghost(u) { return u.type === HOUND; }
-  /** The Cù-Sìth's health and bite grow after minute 4. */
-  grown() { return 1 + GHOST.age * Math.max(0, this.time / 60 - 4); }
   noUpgrade() { return false; }
   sendTo(p) { return 1 - p.team; }
   summonMsg(p, it) { return { ...(it === this.siege.hound ? { to: p.id } : {}), // nobody else is told about the hound
@@ -437,7 +435,7 @@ export class Game {
   addUnit(type, team, x, d, y = 0, dest = 1 - team) {
     const s = UNITS[type], T = this.teams[team];
     const at = this.muster(team, x, d);
-    const hp = type === HOUND ? GHOST.hp * this.grown() : s.hp * (type <= ARCHER || type === GUARD ? 1 + 0.2 * T.up.mhp : 1);
+    const hp = type === HOUND ? GHOST.hp : s.hp * (type <= ARCHER || type === GUARD ? 1 + 0.2 * T.up.mhp : 1);
     const u = { kind: 'u', id: this.nextId++, type, team, dest, x: at[0], y, z: at[1], yaw: faceOut(team), hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null };
     this.units.push(u); return u;
   }
@@ -630,7 +628,7 @@ export class Game {
   bite(u, t) {
     if (u.hp <= 0 || t.hp <= 0) return;
     if (t.kind === 'gate' || t.kind === 'throne') return this.hurt(t, GHOST.gate, u);
-    if (t.kind !== 'u' || dist2(u, t) > 25) return; const b = GHOST.bite * this.grown();
+    if (t.kind !== 'u' || dist2(u, t) > 25) return; const b = GHOST.bite;
     for (const v of this.units) if (v !== t && v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.canAttackUnit(u, v) && dist2(v, t) < GHOST.reach ** 2) this.hurt(v, b * GHOST.cleave, u);
     this.hurt(t, b, u);
   }
