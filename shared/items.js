@@ -63,16 +63,17 @@ export const FORGE = { iron: [1, 1.8, 1.8, 1.8, 1.8], gold: [1, 1, 2, 2, 2], pea
 export const SIEGE = {
   ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rams both gates, then the throne.' },
   catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Fires from outside, then moves through each gate to attack the next target.' },
+  irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'The green fairy hound. Swift hunter that tears into minions and players.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
 };
-/** What the merchant of a free for all sells instead: gold for the siege engines, iron for the Iron Giant, and a Cù-Sìth that hunts unseen. */
+/** What the merchant of a free for all sells instead: gold for the siege engines and a Cù-Sìth that hunts unseen. The Iron Giant costs iron everywhere. */
 export const SIEGE_FFA = {
   ram: { ...SIEGE.ram, cost: { au: 100 } },
   catapult: { ...SIEGE.catapult, cost: { au: 150 } },
-  irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
+  irongiant: SIEGE.irongiant,
   hound: { ...SIEGE.hound, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Frail: only troops can kill it.' },
   troll: SIEGE.troll, giant: SIEGE.giant, golem: SIEGE.golem,
 };
