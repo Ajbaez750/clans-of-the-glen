@@ -226,8 +226,8 @@ t('Versus Playtest sends its ten unit types to the correct side for free and kee
     if (type === UNIT.HOUND) assert.equal(g.units[0].hp, UNITS[UNIT.HOUND].hp);
   }
 });
-t('Versus Cu-Sith: unseen and unhurt by players and cannons, frail to troops, bites hard, secret summon, then the gates', () => {
-  const { g, a, b } = setup(); const h = g.addUnit(UNIT.HOUND, 0, 0, 0), full = h.hp; assert.equal(full, 220); assert.ok(g.ghost(h));
+t('Versus Cu-Sith: unseen and unhurt by players and cannons, hurt by troops, bites hard, secret summon, then the gates', () => {
+  const { g, a, b } = setup(); const h = g.addUnit(UNIT.HOUND, 0, 0, 0), full = h.hp; assert.equal(full, 1500); assert.ok(g.ghost(h));
   h.x = 0; h.z = toZ(1, -20); put(b, 0, h.z + 1.2); face(b, h.x, h.z); g.meleeHit(b); assert.equal(h.hp, full); g.splash(b, h.x, 0.5, h.z, 6, 200, 'bomb'); assert.equal(h.hp, full); g.hurt(h, 50, g.teams[1].cannons[0]); assert.equal(h.hp, full);
   const w = g.addUnit(0, 1, 0, 0); w.x = 1; w.z = h.z; assert.equal(g.acquire(h), w, 'hunts troops, not the player beside it'); g.hurt(h, 50, w); assert.equal(h.hp, full - 50);
   const v = g.addUnit(0, 1, 0, 0); v.x = 1.5; v.z = h.z + 0.5; w.hp = v.hp = 1e4; g.unitHit(h, w); assert.equal(w.hp, 1e4 - 100); assert.ok(v.hp < 1e4, 'the bite cuts the warrior beside it'); assert.equal(Math.round(b.hp), PLAYER_HP);
