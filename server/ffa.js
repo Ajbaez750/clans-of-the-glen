@@ -1,5 +1,5 @@
 // Free for all: four players, four castles round a crossroads, last throne standing. Everything not mentioned here is the two-clan game unchanged.
-import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY } from './game.js';
+import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY, ROAD } from './game.js';
 import { TEST_TROOP_LIMIT, GENS_FFA, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
 import { depthOf, acrossOf, sectorOf, toWorld, useMap, ISLES, points } from '../shared/map.js';
 
@@ -63,7 +63,8 @@ export class FreeForAll extends Game {
     return this.held.some((w, t) => t !== u.team && w <= u.wave);
   }
   redirect(u) { const L = this.living(u.team); if (L.length) u.dest = L[Math.floor(Math.random() * L.length)].t; }
-  keepRoad() { return false; } // Free for All keeps its own road rules in goal()
+  /** How far a spot is from the nearest road to a castle; the crossroads in the middle counts as road. */
+  offRoad(x, z) { return x * x + z * z < 100 ? 0 : Math.min(Math.abs(x), Math.abs(z)); }
   goal(u) {
     if (this.teams[u.dest].out) this.redirect(u);
     const s = UNITS[u.type], big = s.r > 1, small = clamp(u.lane * 0.22, -2.4, 2.4) * (big ? 0.2 : 1), t = sectorOf(u.x, u.z), d = depthOf(t, u.x, u.z), lx = acrossOf(t, u.x, u.z);
@@ -80,10 +81,10 @@ export class FreeForAll extends Game {
       return toWorld(t, small, 67);
     }
     // everyone meets in the middle; whoever is left standing splits up, each to the castle it was given
-    if (u.meet) { const r = Math.hypot(u.x, u.z); if (r < CENTRE.r && !this.contested(u)) u.meet = false; else return r < 3.5 ? null : toWorld(u.team, u.lane * 0.3 * Math.min(1, r / 20), -88 + Math.min(3, r * 0.5)); }
+    if (u.meet) { const r = Math.hypot(u.x, u.z); if (r < CENTRE.r && !this.contested(u)) u.meet = false; else return r < 3.5 ? null : toWorld(u.team, small * Math.min(1, r / 20), -88 + Math.min(3, r * 0.5)); }
     // along the roads only: down this one to the crossroads, and there onto the one that leads to the castle we were given
     const de = depthOf(u.dest, u.x, u.z), le = Math.abs(acrossOf(u.dest, u.x, u.z));
-    if (t !== u.dest && !(de > -94 && le < 5)) return toWorld(t, small * Math.min(1, (d + 88) / 12), Math.max(-88, d - 8));
+    if (t !== u.dest && !(de > -94 && le < 5)) return toWorld(t, small * Math.min(1, (d + 88) / 12), Math.max(-88, d - (Math.abs(lx) > ROAD ? 3 : 8)));
     if (u.type === CATAPULT && this.teams[u.dest].gates[0].hp > 0 && de > -46 && le < 9) return null;
     return toWorld(u.dest, small, Math.max(-80, de + (le > 4 ? 4 : 8)));
   }
