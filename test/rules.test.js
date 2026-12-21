@@ -256,4 +256,5 @@ t('the Fomorian giant ducks through broken doorways and goes on to punch the thr
   E.gates[1].hp = 0; G.z = toZ(1, 49); assert.equal(g.inDoor(G), true, 'ducks in the throne-room doorway');
   G.z = toZ(1, 60); assert.ok(g.goal(G), 'keeps walking once both gates are down');
   G.z = toZ(1, 64); assert.equal(g.structTarget(G), E.throne, 'punches the throne');
+  const gate = g.teams[1].gates[0]; gate.hp = gate.max; g.unitHit(G, gate); assert.ok(Math.abs(gate.max - gate.hp - gate.max * 0.07) < 1e-6, 'each punch takes 7% of a gate');
 });

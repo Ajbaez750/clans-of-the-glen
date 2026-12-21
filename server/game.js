@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { DUCK, MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
+import { DUCK, GIANT_GATE, MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -660,7 +660,7 @@ export class Game {
     const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) : 1, tp = t.body || t;
     const st = t.kind === 'gate' || t.kind === 'throne' || t.kind === 'cannon';
     const small = u.type <= ARCHER || u.type === GUARD;
-    const dmg = t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
+    const dmg = u.type === GIANT && t.kind === 'gate' ? t.max * GIANT_GATE : t.kind === 'p' && small ? MINION_VS_PLAYER : (st ? s.gate : t.kind === 'prop' ? Math.max(10, s.gate) : s.dmg) * mul;
     const d = Math.hypot(tp.x - u.x, tp.z - u.z);
     if (u.type === ARCHER || u.type === GUARD) {
       const T = d / 30 + 0.12; const [jx, jz] = this.aimAt(u, t, tp), ty = st ? 2.5 : tp.y + 1.2;

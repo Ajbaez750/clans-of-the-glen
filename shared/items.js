@@ -106,6 +106,8 @@ export const TROLL_RAGE = { sight: 17, stun: 1 };
 /** The golem is bigger than a doorway: near one that stands open it curls up (fold seconds), rolls through (speed), and unfolds. Anyone under it is flattened. */
 /** Golem: seconds between blows while anyone is left in reach (it stands its ground until they are dead), and that reach. */
 export const CRUSH = { cd: 3.2, reach: 6.5 };
+/** Each Fomorian giant punch takes this share of a gate's full health (winter frost still adds to it). */
+export const GIANT_GATE = 0.07;
 /** Depth bands round the front and throne-room doorways where the Fomorian giant ducks to fit through. */
 export const DUCK = [[-4, 8], [42, 54]];
 export const ROLL = { fold: 1, speed: 4.6, dmg: 70, r: 3.1, doors: [[-5.4, 9.4], [40.6, 55.4]] };
