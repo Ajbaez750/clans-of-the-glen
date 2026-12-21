@@ -34,7 +34,7 @@ A cel-shaded, third-person multiplayer castle siege in the Scottish Highlands: w
 - **Cannons** hit one target at a time, though shots from the back pair also burst: minions first, then players past the moat bridge, anywhere outside the walls. Hurt a player within range of their cannons and the cannons turn on you. Once on a player they stay on them until they die or leave range. Breaking one takes at least 30 pickaxe hits, and its clan is warned. There is one on each corner tower. The back pair covers the courtyard and wakes when the front gate falls. They mend slowly and never come back once destroyed.
 - **Siege engines** break both gates and then attack the throne. Catapults fire at the front gate from outside, the second gate from the courtyard and the throne from inside its room. Rams move up close for each attack.
 - **The Iron Giant** (500 iron, every mode) ignores everyone, shrugs off arrows, and hammers down the gates, then the throne.
-- **The Cù-Sìth** (5 runes, every mode) is unseen: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can, and it is frail. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
+- **The Cù-Sìth** (5 runes, every mode) is unseen: its own clan sees a ghost, rival players see nothing and are not warned. Players and cannons cannot hurt it, but troops can. It hunts warriors and archers first, with a bite that cuts through whole groups, and whenever none are near it goes on to the gates and then the throne.
 - **Ladders** go on the enemy's front wall. Any player can climb them, minions cannot. Nobody can walk, wade or jump round to the sides or back of a castle.
 - **Gates** open for their own clan. Enemies always see them shut. A gate struck in the last 3 seconds stays barred.
 - **Iron and gold** pile up at your forge. Enemies can raid it. Its four upgrades, bought with pearls: more iron, more gold, a slow trickle of pearls, then faster pearls plus slow runes.
@@ -93,14 +93,14 @@ All of these live in `shared/items.js`. Players have 150 health. Cannons have 60
 | Archer (1) | 70 | 3.6 | 9 | 1.7 | 2 |
 | Fomorian Giant (2) | 4200 | 2.5 | 0 | 3.2 | 330 |
 | Glen Troll (3) | 2200 | 2.9 | 85 | 3.4 | 170 |
-| Cù-Sìth (4) | 220 | 7.2 | 100 | 0.8 | 12 |
+| Cù-Sìth (4) | 1500 | 7.2 | 100 | 0.8 | 12 |
 | Battering Ram (5) | 1700 | 2.4 | 0 | 3.6 | 210 |
 | Catapult (6) | 900 | 2.2 | 0 | 6.5 | 190 |
 | Tower archer (guard) (7) | 80 | 0 | 9 | 1.6 | 0 |
 | Glen Golem (8) | 13000 | 1.3 | 190 | 7.5 | 1150 |
 | Iron Giant (9) | 3400 | 2.3 | 0 | 3.4 | 260 |
 
-In every mode the Cù-Sìth's real numbers come from `GHOST`: 220 health, 100 bite (40% to troops beside its prey), 0.8s, 12 gate damage, health and bite growing 5% a minute after minute 4. Minions do only 1.5 damage to players.
+In every mode the Cù-Sìth's real numbers come from `GHOST`: 1500 health, 100 bite (40% to troops beside its prey), 0.8s, 12 gate damage, health and bite growing 5% a minute after minute 4. Minions do only 1.5 damage to players.
 
 ## 6. Code map
 
@@ -169,7 +169,7 @@ Pushing to `main` has not been publishing the game by itself, even though `rende
 - In Free for All, every troop and monster goes through the centre first, stays on the roads, and fights enemies it meets (the Iron Giant and Fomorian Giant ignore everyone by design).
 - Free for All always has four armies, with all four slots filled before starting, and every player gets 9 warriors and 3 archers a wave.
 - The Glen Golem kills everyone in reach before walking on, and rolls into a ball to pass through doors.
-- The Cù-Sìth is invisible to rivals, frail, and bites hard in every mode (asked for on 21 December 2026).
+- The Cù-Sìth is invisible to rivals and bites hard, with 1500 health, in every mode (asked for on 21 December 2026).
 - Characters, art and names are original. Do not add copyrighted characters, music or models.
 
 ## 10. Known limits

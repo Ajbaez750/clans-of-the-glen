@@ -64,7 +64,7 @@ export const SIEGE = {
   ram: { name: 'Battering Ram', cost: { ru: 8 }, desc: 'Rams both gates, then the throne.' },
   catapult: { name: 'Catapult', cost: { ru: 10 }, desc: 'Fires from outside, then moves through each gate to attack the next target.' },
   irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
-  hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Frail: only troops can kill it.' },
+  hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Only troops can kill it.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows. Clears minions, then gates.' },
   giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous. Ignores everyone and breaks gates.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
@@ -78,7 +78,7 @@ export const SIEGE_FFA = {
   troll: SIEGE.troll, giant: SIEGE.giant, golem: SIEGE.golem,
 };
 /** The unseen Cù-Sìth, in every mode. Health and bite grow with the troops it hunts (age: share per minute after the fourth). gate: what one bite does to a gate or throne. */
-export const GHOST = { hp: 220, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12, age: 0.05 };
+export const GHOST = { hp: 1500, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12, age: 0.05 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8, IRON: 9 };
 /** Playtests offer the troops and siege equipment from their own map. */
 const freeOrders = (siege) => ({
@@ -94,7 +94,7 @@ export const UNITS = [
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
   { hp: 4200, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
   { hp: 2200, r: 1.2, h: 4.6, speed: 2.9, dmg: 85, cd: 3.4, range: 3.6, gate: 170, splash: 4.6 },
-  { hp: 220, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite, growth and gate damage
+  { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite, growth and gate damage
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
   { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },
