@@ -226,4 +226,12 @@ t('Versus Playtest sends its ten unit types to the correct side for free and kee
     if (type === UNIT.HOUND) assert.equal(g.units[0].hp, UNITS[UNIT.HOUND].hp);
   }
 });
+t('Versus Cu-Sith: unseen and unhurt by players and cannons, frail to troops, bites hard, secret summon, then the gates', () => {
+  const { g, a, b } = setup(); const h = g.addUnit(UNIT.HOUND, 0, 0, 0), full = h.hp; assert.equal(full, 220); assert.ok(g.ghost(h));
+  h.x = 0; h.z = toZ(1, -20); put(b, 0, h.z + 1.2); face(b, h.x, h.z); g.meleeHit(b); assert.equal(h.hp, full); g.splash(b, h.x, 0.5, h.z, 6, 200, 'bomb'); assert.equal(h.hp, full); g.hurt(h, 50, g.teams[1].cannons[0]); assert.equal(h.hp, full);
+  const w = g.addUnit(0, 1, 0, 0); w.x = 1; w.z = h.z; assert.equal(g.acquire(h), w, 'hunts troops, not the player beside it'); g.hurt(h, 50, w); assert.equal(h.hp, full - 50);
+  const v = g.addUnit(0, 1, 0, 0); v.x = 1.5; v.z = h.z + 0.5; w.hp = v.hp = 1e4; g.unitHit(h, w); assert.equal(w.hp, 1e4 - 100); assert.ok(v.hp < 1e4, 'the bite cuts the warrior beside it'); assert.equal(Math.round(b.hp), PLAYER_HP);
+  const ev = [], e = g.emit.bind(g); g.emit = (q) => { ev.push(q); e(q); }; a.ru = 9; put(a, points[0].shop.x, points[0].shop.z); g.buy(1, 'hound'); assert.equal(ev.find((q) => q.e === 'summon').to, 1);
+  const g2 = new Game(1); g2.addPlayer(1, 'A', 0); g2.addPlayer(2, 'B', 1); g2.time = 1; g2.nextWave = 1e9; g2.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); const k = g2.addUnit(UNIT.HOUND, 0, 0, 20); k.hp = k.max = 1e4; run(g2, 60); assert.ok(g2.teams[1].gates[0].hp < g2.teams[1].gates[0].max, 'gnaws at the gate');
+});
 console.log(n + ' rules hold');

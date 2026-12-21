@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER } from '../shared/items.js';
+import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -235,6 +235,7 @@ export class Game {
   /** src: a player, a unit, or {team} */
   hurt(v, dmg, src, o = {}) {
     if (this.over || v.hp <= 0) return;
+    if (v.kind === 'u' && this.ghost(v) && (!src || src.kind !== 'u')) return; // only troops can hurt the Cù-Sìth
     const byP = src && src.kind === 'p' ? src : null;
     if (v.kind === 'p') {
       if (!v.alive || v.invuln > 0) { if (byP) this.emit({ e: 'hit', to: byP.id, n: 0, x: r2(v.body.x), y: r2(v.body.y + 2), z: r2(v.body.z), k: 'immune' }); return; }
@@ -420,11 +421,14 @@ export class Game {
   }
   get siege() { return SIEGE; }
   get isleTimes() { return GENS; }
-  /** A unit that players and cannons can neither see nor hurt. */
-  ghost() { return false; }
+  /** A unit that players and cannons can neither see nor hurt: the Cù-Sìth, in every mode. */
+  ghost(u) { return u.type === HOUND; }
+  /** The Cù-Sìth's health and bite grow after minute 4. */
+  grown() { return 1 + GHOST.age * Math.max(0, this.time / 60 - 4); }
   noUpgrade() { return false; }
   sendTo(p) { return 1 - p.team; }
-  summonMsg(p, it) { return { m: it.monster ? `${this.nameOf(p.team)} has summoned a ${it.name}!` : `${this.nameOf(p.team)} has built a ${it.name}` }; }
+  summonMsg(p, it) { return { ...(it === this.siege.hound ? { to: p.id } : {}), // nobody else is told about the hound
+    m: it.monster ? `${this.nameOf(p.team)} has summoned a ${it.name}!` : `${this.nameOf(p.team)} has built a ${it.name}` }; }
   short(cost) { return Object.keys(cost).map((c) => ({ fe: 'iron', au: 'gold', pe: 'Kelpie Pearls', ru: 'Cailleach Runes' })[c]).join(' and '); }
 
   // ------------------------------------------------------------ minions
@@ -433,7 +437,7 @@ export class Game {
   addUnit(type, team, x, d, y = 0, dest = 1 - team) {
     const s = UNITS[type], T = this.teams[team];
     const at = this.muster(team, x, d);
-    const hp = s.hp * (type <= ARCHER || type === GUARD ? 1 + 0.2 * T.up.mhp : 1);
+    const hp = type === HOUND ? GHOST.hp * this.grown() : s.hp * (type <= ARCHER || type === GUARD ? 1 + 0.2 * T.up.mhp : 1);
     const u = { kind: 'u', id: this.nextId++, type, team, dest, x: at[0], y, z: at[1], yaw: faceOut(team), hp, max: hp, cd: Math.random(), tgt: null, think: Math.random() * 0.3, lane: (Math.random() - 0.5) * 22, foe: null, foeT: -99, st: 0, stT: 0, wind: null, moving: false, path: null };
     this.units.push(u); return u;
   }
@@ -516,6 +520,11 @@ export class Game {
   }
   canAttackUnit(u, v) { return u.team !== v.team; }
   acquire(u) {
+    if (u.type === HOUND) { // it hunts warriors and archers, never players; with none near it goes for the gates
+      const z = this.zone(u.x, u.z); let best = null, bd = GHOST.sight ** 2;
+      for (const v of this.units) if (v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.canAttackUnit(u, v) && this.zone(v.x, v.z) === z) { const d = dist2(u, v); if (d < bd) { bd = d; best = v; } }
+      return best;
+    }
     const s = UNITS[u.type], uz = this.zone(u.x, u.z), ranged = u.type === ARCHER || u.type === GUARD, now = this.time;
     const guard = u.type === GUARD;
     const seeU = (v) => v.hp > 0 && (guard || v.type === GUARD ? v.type !== GUARD && depthOf(u.team, v.x, v.z) < 0 && guard : this.zone(v.x, v.z) === uz && (Math.abs(v.y - u.y) < 3 || ranged));
@@ -536,7 +545,6 @@ export class Game {
       if (d < R * R && d < bd) { bd = d; best = v; }
     }
     if (mon) return mon;
-    if (u.type === HOUND) { for (const q of this.players.values()) if (q.team !== u.team && q.alive && this.seePlayer(u, q, uz, false)) { const d = dist2(u, q.body); if (d < 400 && d < bd * 1.5) { bd = d; best = q; } } return best; }
     if (best) return best;
     if (u.type === TROLL) return null;
     // 3. tunnel vision: players only matter once no enemy minions remain around, and only very close
@@ -618,13 +626,23 @@ export class Game {
     else if (Math.abs(dz) > sp * 0.12 && !this.blocked(u, u.x, u.z + Math.sign(dz) * sp)) u.z += Math.sign(dz) * sp * 0.85;
     else { const side = u.id % 2 ? 1 : -1, px = -dz * side, pz = dx * side; if (!this.blocked(u, u.x + px, u.z + pz)) { u.x += px; u.z += pz; } else if (!this.blocked(u, u.x - px, u.z - pz)) { u.x -= px; u.z -= pz; } }
   }
+  /** The Cù-Sìth's bite: a set amount on gate or throne, and on troops a bite that also cuts into those packed round its prey. */
+  bite(u, t) {
+    if (u.hp <= 0 || t.hp <= 0) return;
+    if (t.kind === 'gate' || t.kind === 'throne') return this.hurt(t, GHOST.gate, u);
+    if (t.kind !== 'u' || dist2(u, t) > 25) return; const b = GHOST.bite * this.grown();
+    for (const v of this.units) if (v !== t && v.team !== u.team && v.hp > 0 && v.type <= ARCHER && this.canAttackUnit(u, v) && dist2(v, t) < GHOST.reach ** 2) this.hurt(v, b * GHOST.cleave, u);
+    this.hurt(t, b, u);
+  }
   unitAttack(u, t, s) {
     u.cd = s.cd * (0.92 + Math.random() * 0.16); u.st = 1; u.stT = Math.min(0.8, s.cd * 0.7);
     if (u.type === ARCHER || u.type === GUARD) { u.wind = { t: 0.35, v: t }; u.stT = 0.6; }
     else if (u.type >= GIANT) { const w = { [GOLEM]: 1.65, [GIANT]: 1.1, [TROLL]: 1.05, [HOUND]: 0.25, [RAM]: 0.9, [CATAPULT]: 0.5, [IRON]: 1.1 }[u.type]; u.wind = { t: w, v: t }; u.stT = w + 0.5; }
     else u.wind = { t: 0.3, v: t };
+    if (u.type === HOUND) u.cd = GHOST.cd;
   }
   unitHit(u, t) {
+    if (u.type === HOUND) return this.bite(u, t);
     if (u.hp <= 0 || ((t.hp <= 0 || t.alive === false) && u.type !== GOLEM)) return;
     const s = UNITS[u.type], mul = u.type <= ARCHER || u.type === GUARD ? (1 + 0.2 * this.teams[u.team].up.mdmg) : 1, tp = t.body || t;
     const st = t.kind === 'gate' || t.kind === 'throne' || t.kind === 'cannon';
