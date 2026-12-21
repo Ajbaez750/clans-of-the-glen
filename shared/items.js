@@ -93,7 +93,7 @@ export const UNITS = [
   { hp: 100, r: 0.45, h: 1.8, speed: 3.6, dmg: 10, cd: 1.15, range: 1.9, gate: 4 },
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
   { hp: 10000, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
-  { hp: 3500, r: 1.2, h: 4.6, speed: 2.9, dmg: 128, cd: 3.4, range: 3.6, gate: 255, splash: 4.6 },
+  { hp: 3500, r: 1.2, h: 4.6, speed: 2.9, dmg: 128, cd: 3.4, range: 3.6, gate: 255, splash: 7 },
   { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite and gate damage
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
