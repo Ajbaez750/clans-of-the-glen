@@ -52,12 +52,18 @@ export function poseHuman(p, s) {
   return p;
 }
 /** Giants and trolls: slow, heavy, two-handed ground blows. */
-export function poseBrute(p, s, troll) {
+export function poseBrute(p, s, troll, punch) {
   const t = s.t, m = clamp01(s.spd / 1.2), S = Math.sin(s.ph), C = Math.cos(s.ph), br = Math.sin(t * 1.2 + s.seed);
   p.y = Math.abs(C) * 0.05 * m - 0.02 + br * 0.006; p.lean = (troll ? 0.22 : 0.1) + m * 0.06; p.twist = S * 0.2 * m; p.roll = S * 0.05 * m; p.hx = troll ? 0.1 : 0; p.hy = Math.sin(t * 0.6 + s.seed) * 0.2 * (1 - m);
   p.lL = S * 0.5 * m; p.lR = -S * 0.5 * m; p.kL = Math.max(0, -C) * 0.7 * m + 0.12; p.kR = Math.max(0, C) * 0.7 * m + 0.12; p.lLz = 0.12; p.lRz = -0.12; p.aL = -S * 0.5 * m + 0.15; p.aR = S * 0.45 * m + 0.25; p.aLy = p.aRy = 0; p.aLz = 0.28; p.aRz = -0.28; p.eL = 0.5; p.eR = 0.55; p.wr = troll ? -0.25 : 0; p.block = 0; p.bow = 0;
-  if (s.anim) { const at = s.at, w = 0.5, h = 0.66; p.aR = strike(at, 3.2, 0.7, p.aR, w, h); p.aL = strike(at, 3.2, 0.7, p.aL, w, h); p.aRy = strike(at, 0.2, 0.45, 0, w, h); p.aLy = -p.aRy; p.eR = p.eL = strike(at, 0.9, 0.15, 0.5, w, h); p.wr = strike(at, -0.2, 0.85, p.wr, w, h); p.lean = strike(at, -0.35, 0.75, p.lean, w, h); p.y += strike(at, 0.06, -0.14, 0, w, h); p.kL += strike(at, 0, 0.5, 0, w, h); p.kR += strike(at, 0, 0.5, 0, w, h); p.lL += strike(at, 0, 0.3, 0, w, h); p.lR += strike(at, 0, 0.3, 0, w, h); }
+  if (s.anim) { const at = s.at, w = 0.5, h = 0.66; p.aR = strike(at, 3.2, 0.7, p.aR, w, h); p.aL = strike(at, 3.2, 0.7, p.aL, w, h); p.aRy = strike(at, 0.2, 0.45, 0, w, h); p.aLy = -p.aRy; p.eR = p.eL = strike(at, 0.9, 0.15, 0.5, w, h); p.wr = strike(at, -0.2, 0.85, p.wr, w, h); p.lean = strike(at, -0.35, 0.75, p.lean, w, h); p.y += strike(at, 0.06, -0.14, 0, w, h); p.kL += strike(at, 0, 0.5, 0, w, h); p.kR += strike(at, 0, 0.5, 0, w, h); p.lL += strike(at, 0, 0.3, 0, w, h); p.lR += strike(at, 0, 0.3, 0, w, h); if (punch) punchPose(p, at, w, h); }
   return p;
+}
+/** The Fomorian giant's blow: a straight right punch, the fist drawn back then driven forward at chest height, the left fist up in guard. */
+function punchPose(p, at, w, h) {
+  p.aR = strike(at, -0.45, 1.5, 0.25, w, h); p.eR = strike(at, 1.7, 0.05, 0.55, w, h); p.aRy = 0; p.aRz = strike(at, -0.35, -0.08, -0.28, w, h); p.wr = 0;
+  p.aL = strike(at, 1.0, 0.75, 0.15, w, h); p.eL = strike(at, 1.9, 1.6, 0.5, w, h); p.aLy = 0; p.aLz = strike(at, 0.3, 0.2, 0.28, w, h);
+  p.twist = strike(at, -0.35, 0.4, 0, w, h); p.lean = strike(at, 0.02, 0.3, 0.1, w, h);
 }
 
 // ---------------------------------------------------------------- part geometry
@@ -211,7 +217,7 @@ export class Crowd {
       solve(HUMAN, pose, root, mats); const B = this.b[(ar ? 'a' : 'w') + T + v]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
       if (ar) { bowMat(mats, pose, off); this.b['bow' + T][0].push(off); } else { weaponMat(mats, pose, HUMAN.la, off); this.b['spear' + T][0].push(off); shieldMat(mats, pose, off, 0.95); this.b['sh' + T][0].push(off); }
     } else if (ty === 2 || ty === 3) {
-      s.anim = u.st; poseBrute(pose, s, ty === 3); const D = ty === 2 ? GIANT_D : TROLL_D; solve(D, pose, root, mats); const B = this.b[(ty === 2 ? 'g' : 't') + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
+      s.anim = u.st; poseBrute(pose, s, ty === 3, ty === 2); const D = ty === 2 ? GIANT_D : TROLL_D; solve(D, pose, root, mats); const B = this.b[(ty === 2 ? 'g' : 't') + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]);
       if (ty === 3) { weaponMat(mats, pose, D.la, off); this.b['club' + T][0].push(off); } // the giant fights bare-fisted in brass knuckles
     } else if (ty === 9) { s.anim = u.st; poseBrute(pose, s, false); solve(GIANT_D, pose, root, mats); const B = this.b['i' + T]; for (let i = 0; i < 10; i++) B[i].push(mats[i]); weaponMat(mats, pose, GIANT_D.la, off); this.b['imaul' + T][0].push(off);
     } else if (ty === 8) { s.anim = u.st; this.golems.draw(root, s, u.ball || 0, u.rang || 0); } else if (ty === 4) drawHound(this.b['h' + T], root, u, t); else if (ty === 5) drawRam(this.b['ram' + T], root, u, t); else if (ty === 6) drawCat(this.b['cat' + T], root, u, t);
