@@ -671,7 +671,7 @@ export class Game {
       return this.emit({ e: 'lob', k: 'boulder', a: [r2(u.x), r2(u.y + 3), r2(u.z)], b: [r2(t.x), 2.5, r2(t.z)], T: 2.2 });
     }
     if (u.type === TROLL) {
-      const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), x = u.x + fx * 2.6, z = u.z + fz * 2.6;
+      const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), x = u.x + fx * 1.4, z = u.z + fz * 1.4; // centred close in front, so its 7 m slam also catches anyone circling round its back
       this.splash(u, x, u.y, z, s.splash, s.dmg, 'troll'); if (st) this.hurt(t, dmg, u);
       return this.emit({ e: 'slam', x: r2(x), y: r2(u.y), z: r2(z), r: s.splash, k: 'troll' });
     }
