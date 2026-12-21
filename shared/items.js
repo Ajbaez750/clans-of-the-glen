@@ -66,7 +66,7 @@ export const SIEGE = {
   irongiant: { name: 'Iron Giant', cost: { fe: 500 }, desc: 'A walking furnace in riveted plate. Ignores everyone, shrugs off arrows, hammers down gates and then the throne.' },
   hound: { name: 'Cù-Sìth', cost: { ru: 5 }, monster: true, desc: 'Unseen by rival players, who cannot hurt it either. Tears through their warriors and archers to clear the road for yours, then gnaws at gate and throne. Only troops can kill it.' },
   troll: { name: 'Glen Troll', cost: { ru: 15 }, monster: true, desc: 'Ground-shaking splash blows that stun. Charges nearby players, clears minions, then gates.' },
-  giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous, with 10000 HP. Ignores everyone and punches gates down with brass knuckles.' },
+  giant: { name: 'Fomorian Giant', cost: { ru: 24 }, monster: true, desc: 'Enormous, with 10000 HP. Ignores everyone, punches gates down with brass knuckles, ducks through the doorways and punches the throne.' },
   golem: { name: 'Glen Golem', cost: { ru: 36 }, monster: true, desc: 'A walking hillside. Very slow, very tough. Its blows crush all around it, and it rolls through broken gates like a boulder.' },
 };
 /** What the merchant of a free for all sells instead: gold for the siege engines. The Iron Giant and the unseen Cù-Sìth are the same everywhere. */
@@ -106,6 +106,10 @@ export const TROLL_RAGE = { sight: 17, stun: 1 };
 /** The golem is bigger than a doorway: near one that stands open it curls up (fold seconds), rolls through (speed), and unfolds. Anyone under it is flattened. */
 /** Golem: seconds between blows while anyone is left in reach (it stands its ground until they are dead), and that reach. */
 export const CRUSH = { cd: 3.2, reach: 6.5 };
+/** Each Fomorian giant punch takes this share of a gate's full health (winter frost still adds to it). */
+export const GIANT_GATE = 0.07;
+/** Depth bands round the front and throne-room doorways where the Fomorian giant ducks to fit through. */
+export const DUCK = [[-4, 8], [42, 54]];
 export const ROLL = { fold: 1, speed: 4.6, dmg: 70, r: 3.1, doors: [[-5.4, 9.4], [40.6, 55.4]] };
 /** Excalibur: when its stone rises (seconds), how long before that everyone is warned, and how long the sword takes to pull. */
 export const SWORD = { at: 1800, warn: 30, pull: 10, reach: 2.9 };
