@@ -248,3 +248,12 @@ t('in Versus, marching warriors and archers stay on the road down the middle, an
   assert.ok(n > 100, 'the wave reached the open field'); assert.ok(worst < 3.2, `strayed ${worst.toFixed(1)} m off the road`); assert.ok(Math.abs(lost.x) < 3.2, `stray still ${lost.x.toFixed(1)} m out`);
 });
 console.log(n + ' rules hold');
+t('the Fomorian giant ducks through broken doorways and goes on to punch the throne', () => {
+  const g = new Game(2), G = g.addUnit(UNIT.GIANT, 0, 0, 0), E = g.teams[1]; G.x = 0; G.z = toZ(1, 5);
+  assert.equal(g.inDoor(G), false, 'stands tall at a gate that still stands');
+  E.gates[0].hp = 0; assert.equal(g.inDoor(G), true, 'ducks in the broken front doorway');
+  G.z = toZ(1, 25); assert.equal(g.inDoor(G), false, 'stands up in the courtyard');
+  E.gates[1].hp = 0; G.z = toZ(1, 49); assert.equal(g.inDoor(G), true, 'ducks in the throne-room doorway');
+  G.z = toZ(1, 60); assert.ok(g.goal(G), 'keeps walking once both gates are down');
+  G.z = toZ(1, 64); assert.equal(g.structTarget(G), E.throne, 'punches the throne');
+});

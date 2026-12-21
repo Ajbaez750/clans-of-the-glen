@@ -1,6 +1,6 @@
 import { SWORDS, swordBox, CANNON, ROT, TEAM_SIGN, toZ, toD, turn, toWorld, depthOf, acrossOf, sectorOf, faceOut, terrain, points, zoneOf, ISLES, STAIRS, midStatics, useMap } from '../shared/map.js';
 import { stepPlayer, newBody, solidAt, floorAt, K, HEIGHT } from '../shared/physics.js';
-import { MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
+import { DUCK, MINION_VS_PLAYER, CANNON_HP, MIN_PICK_HITS, WEAPONS, SHIELDS, ARMORS, RANGED, PICKS, CONSUM, TEAMUP, SIEGE, FFA_TEST_UNITS, VERSUS_TEST_UNITS, TEST_TROOP_LIMIT, UNIT, UNITS, PLAYER_HP, GENS, SURGE, FORGE, CRUSH, ROLL, SWORD, WINTER, GHOST, TROLL_RAGE } from '../shared/items.js';
 import { botThink } from './bot.js';
 
 export const DT = 1 / 30;
@@ -494,7 +494,6 @@ export class Game {
     if (E.gates[0].hp > 0 && de < 4) return [small, toZ(et, 1.2 - stop)];
     if (de < 6) return [small, toZ(et, 9)];
     if (E.gates[1].hp > 0) return [small * 1.2, toZ(et, 48 - stop)];
-    if (u.type === GIANT) return null;
     if (de < 48) return [clamp(u.x, -2.6, 2.6), toZ(et, Math.max(de + 4, 46))];
     return [small, toZ(et, 67)];
   }
@@ -516,7 +515,6 @@ export class Game {
     const reach = s.r + (u.type === ARCHER ? 9 : u.type === WARRIOR ? 2.6 : s.range);
     if (E.gates[0].hp > 0 && !inside) return Math.abs(u.x) < 8 && 1.6 - de < reach && de < 2 ? E.gates[0] : null;
     if (E.gates[1].hp > 0) return inside && Math.abs(u.x) < 8 && 48.3 - de < reach ? E.gates[1] : null;
-    if (u.type === GIANT) return null;
     return E.throne.hp > 0 && de > 48 && 70 - de < (u.type === ARCHER ? 14 : 5 + s.r) ? E.throne : null;
   }
   zone(x, z, y) {
@@ -580,6 +578,7 @@ export class Game {
     if (u.wind) { if (u.type === GOLEM && u.wind.t > 0.45) this.faceFoe(u, u.wind.v); u.wind.t -= DT; if (u.wind.t <= 0) { const w = u.wind; u.wind = null; this.unitHit(u, w.v); } if (u.type >= GIANT) return; }
     u.think -= DT;
     if (u.think <= 0) { u.think = 0.3; u.tgt = this.acquire(u); u.struct = null; if (!u.tgt && u.type !== GUARD) { u.struct = this.structTarget(u); } else if (u.tgt && u.tgt.kind !== 'p' && u.type === TROLL && dist2(u, u.tgt) > 144) u.struct = this.structTarget(u); }
+    if (u.type === GIANT) u.roll = this.inDoor(u) ? 1 : 0;
     if (u.type === GOLEM) {
       // nobody in reach is left standing: it stops, turns to them and keeps striking, and only then walks on. At a gate or throne every blow crushes those around it as well.
       const f = u.roll || u.rollT > 0 || (u.struct && u.struct.hp > 0) ? null : this.crushable(u);
@@ -602,6 +601,8 @@ export class Game {
     if (s.speed) u.y = this.unitY(u);
   }
   atStruct() { return false; }
+  /** The Fomorian giant is taller than a doorway: inside an open one (its own clan's, or a broken one) it ducks. Only the look changes; the flag rides on the roll bit. */
+  inDoor(u) { const t = u.z > 0 ? 0 : 1, d = toD(t, u.z), i = DUCK.findIndex(([a, b]) => d > a && d < b), g = this.teams[t].gates[i]; return !!(g && (t === u.team || g.hp <= 0) && Math.abs(u.x) < 9); }
   /** Too big for a doorway, the golem curls into a boulder before an open one, rolls through and stands up again. True while it is busy with that. */
   stepRoll(u, s) {
     const t = u.z > 0 ? 0 : 1, d = toD(t, u.z), i = ROLL.doors.findIndex(([a, b]) => d > a && d < b), g = this.teams[t].gates[i], way = u.struct && u.struct.hp > 0 ? null : this.goal(u);

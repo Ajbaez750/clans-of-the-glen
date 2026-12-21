@@ -1,6 +1,6 @@
 // Free for all: four players, four castles round a crossroads, last throne standing. Everything not mentioned here is the two-clan game unchanged.
 import { Game, DT, MON, clamp, r2, dist2, WAVE_EVERY, ROAD } from './game.js';
-import { TEST_TROOP_LIMIT, GENS_FFA, ROLL, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
+import { TEST_TROOP_LIMIT, GENS_FFA, ROLL, DUCK, SIEGE_FFA, UNIT, UNITS } from '../shared/items.js';
 import { depthOf, acrossOf, sectorOf, toWorld, useMap, ISLES, points } from '../shared/map.js';
 
 const { WARRIOR, ARCHER, GIANT, RAM, CATAPULT, IRON } = UNIT;
@@ -76,7 +76,6 @@ export class FreeForAll extends Game {
       if (E.gates[0].hp > 0 && d < 4) return toWorld(t, small, 1.2 - stop);
       if (d < 6) return toWorld(t, small, 9);
       if (E.gates[1].hp > 0) return toWorld(t, small * 1.2, 48 - stop);
-      if (u.type === GIANT) return null;
       if (d < 48) return toWorld(t, clamp(lx, -2.6, 2.6), Math.max(d + 4, 46));
       return toWorld(t, small, 67);
     }
@@ -95,7 +94,6 @@ export class FreeForAll extends Game {
     const inside = d > 5, reach = s.r + (u.type === ARCHER ? 9 : u.type === WARRIOR ? 2.6 : s.range);
     if (E.gates[0].hp > 0 && !inside) return ax < 8 && 1.6 - d < reach && d < 2 ? E.gates[0] : null;
     if (E.gates[1].hp > 0) return inside && ax < 8 && 48.3 - d < reach ? E.gates[1] : null;
-    if (u.type === GIANT) return null;
     return E.throne.hp > 0 && d > 48 && 70 - d < (u.type === ARCHER ? 14 : 5 + s.r) ? E.throne : null;
   }
   // ------------------------------------------------------------ the Iron Giant (the unseen hound lives in game.js, the same in every mode)
@@ -126,6 +124,7 @@ export class FreeForAll extends Game {
   settle(u, s, k = s.r > 1 ? 4 : 10) { let a = u.face - u.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); u.yaw += a * Math.min(1, DT * k); u.y = this.unitY(u); }
   aimAt(u, t, tp) { return t.box ? this.before(u, t, 2.5) : [tp.x, tp.z]; }
   ramSpot(u, t) { const [x, z] = this.before(u, t, 2); return { x: r2(x), z: r2(z) }; }
+  inDoor(u) { const t = sectorOf(u.x, u.z), d = depthOf(t, u.x, u.z), i = DUCK.findIndex(([a, b]) => d > a && d < b), g = this.teams[t] && this.teams[t].gates[i]; return !!(g && (t === u.team || g.hp <= 0) && Math.abs(acrossOf(t, u.x, u.z)) < 9); }
   stepRoll(u, s) {
     const t = sectorOf(u.x, u.z), d = depthOf(t, u.x, u.z), lx = acrossOf(t, u.x, u.z), i = ROLL.doors.findIndex(([a, b]) => d > a && d < b), g = this.teams[t].gates[i], way = u.struct && u.struct.hp > 0 ? null : this.goal(u);
     const dir = way ? Math.sign(depthOf(t, way[0], way[1]) - d) : 0, want = !!(dir && g && (t === u.team || g.hp <= 0) && Math.abs(lx) < 9 && (ROLL.doors[i][dir < 0 ? 0 : 1] - d) * dir > 0);
