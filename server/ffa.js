@@ -63,6 +63,7 @@ export class FreeForAll extends Game {
     return this.held.some((w, t) => t !== u.team && w <= u.wave);
   }
   redirect(u) { const L = this.living(u.team); if (L.length) u.dest = L[Math.floor(Math.random() * L.length)].t; }
+  keepRoad() { return false; } // Free for All keeps its own road rules in goal()
   goal(u) {
     if (this.teams[u.dest].out) this.redirect(u);
     const s = UNITS[u.type], big = s.r > 1, small = clamp(u.lane * 0.22, -2.4, 2.4) * (big ? 0.2 : 1), t = sectorOf(u.x, u.z), d = depthOf(t, u.x, u.z), lx = acrossOf(t, u.x, u.z);

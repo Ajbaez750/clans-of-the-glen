@@ -241,4 +241,10 @@ t('Versus Cu-Sith: unseen and unhurt by players and cannons, hurt by troops, bit
   const ev = [], e = g.emit.bind(g); g.emit = (q) => { ev.push(q); e(q); }; a.ru = 9; put(a, points[0].shop.x, points[0].shop.z); g.buy(1, 'hound'); assert.equal(ev.find((q) => q.e === 'summon').to, 1);
   const g2 = new Game(1); g2.addPlayer(1, 'A', 0); g2.addPlayer(2, 'B', 1); g2.time = 1; g2.nextWave = 1e9; g2.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); const k = g2.addUnit(UNIT.HOUND, 0, 0, 20); k.hp = k.max = 1e4; run(g2, 60); assert.ok(g2.teams[1].gates[0].hp < g2.teams[1].gates[0].max, 'gnaws at the gate');
 });
+t('in Versus, marching warriors and archers stay on the road down the middle, and find it again after straying', () => {
+  const { g } = setup(4); g.players.forEach((p) => { p.alive = false; p.respawn = 1e9; }); g.nextWave = 0; g.step(); g.units = g.units.filter((u) => u.team === 0); g.nextWave = 1e9;
+  const lost = g.addUnit(UNIT.WARRIOR, 0, 0, 0); lost.x = 14; lost.z = 20; let worst = 0, n = 0;
+  run(g, 25, () => { for (const u of g.units) if (u.type <= UNIT.ARCHER && u !== lost && Math.abs(u.z) < 40 && !u.tgt) { worst = Math.max(worst, Math.abs(u.x)); n++; } });
+  assert.ok(n > 100, 'the wave reached the open field'); assert.ok(worst < 3.2, `strayed ${worst.toFixed(1)} m off the road`); assert.ok(Math.abs(lost.x) < 3.2, `stray still ${lost.x.toFixed(1)} m out`);
+});
 console.log(n + ' rules hold');
