@@ -77,8 +77,8 @@ export const SIEGE_FFA = {
   hound: SIEGE.hound,
   troll: SIEGE.troll, giant: SIEGE.giant, golem: SIEGE.golem,
 };
-/** The unseen Cù-Sìth, in every mode. Health and bite grow with the troops it hunts (age: share per minute after the fourth). gate: what one bite does to a gate or throne. */
-export const GHOST = { hp: 1500, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12, age: 0.05 };
+/** The unseen Cù-Sìth, in every mode. Its health and bite never change over a match. gate: what one bite does to a gate or throne. */
+export const GHOST = { hp: 1500, bite: 100, cleave: 0.4, reach: 2.2, cd: 0.8, sight: 26, gate: 12 };
 export const UNIT = { WARRIOR: 0, ARCHER: 1, GIANT: 2, TROLL: 3, HOUND: 4, RAM: 5, CATAPULT: 6, GUARD: 7, GOLEM: 8, IRON: 9 };
 /** Playtests offer the troops and siege equipment from their own map. */
 const freeOrders = (siege) => ({
@@ -94,7 +94,7 @@ export const UNITS = [
   { hp: 70, r: 0.45, h: 1.8, speed: 3.6, dmg: 9, cd: 1.7, range: 15, gate: 2 },
   { hp: 4200, r: 1.5, h: 6.4, speed: 2.5, dmg: 0, cd: 3.2, range: 3.2, gate: 330 },
   { hp: 3500, r: 1.2, h: 4.6, speed: 2.9, dmg: 128, cd: 3.4, range: 3.6, gate: 255, splash: 4.6 },
-  { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite, growth and gate damage
+  { hp: 1500, r: 0.8, h: 2.0, speed: 7.2, dmg: 100, cd: 0.8, range: 2.4, gate: 12 }, // the Cù-Sìth: GHOST holds its real bite and gate damage
   { hp: 1700, r: 1.6, h: 2.8, speed: 2.4, dmg: 0, cd: 3.6, range: 4.6, gate: 210 },
   { hp: 900, r: 1.6, h: 2.6, speed: 2.2, dmg: 0, cd: 6.5, range: 48, gate: 190 },
   { hp: 80, r: 0.45, h: 1.8, speed: 0, dmg: 9, cd: 1.6, range: 27, gate: 0 },

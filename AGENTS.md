@@ -101,7 +101,7 @@ All of these live in `shared/items.js`. Players have 150 health. Cannons have 60
 | Glen Golem (8) | 13000 | 1.3 | 190 | 7.5 | 1150 |
 | Iron Giant (9) | 3400 | 2.3 | 0 | 3.4 | 260 |
 
-In every mode the Cù-Sìth's real numbers come from `GHOST`: 1500 health, 100 bite (40% to troops beside its prey), 0.8s, 12 gate damage, health and bite growing 5% a minute after minute 4. Minions do only 1.5 damage to players.
+In every mode the Cù-Sìth's real numbers come from `GHOST`: 1500 health, 100 bite (40% to troops beside its prey), 0.8s, 12 gate damage. No unit grows stronger as a match goes on. Minions do only 1.5 damage to players.
 
 ## 6. Code map
 
